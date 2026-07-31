@@ -1,0 +1,139 @@
+/* Mobile overlay: start button and touch controls. These sit on top of the
+   canvas and consume pointer events, unlike the HUD which is transparent.
+   The overlay itself is transparent — only the card inside has a background,
+   so the game/canvas remains visible around the menu. */
+.mobile-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  z-index: 10;
+  animation: overlay-fade-in 0.3s ease-out;
+}
+
+/* Solid variant — used only for the mobile "Tap to pilot" start screen where
+   there is no game to see behind the overlay. */
+.mobile-overlay-solid {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 12, 0.88);
+  z-index: 10;
+  backdrop-filter: blur(6px);
+  animation: overlay-fade-in 0.3s ease-out;
+}
+
+@keyframes overlay-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mobile-start {
+  padding: 18px 36px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: var(--gradient-panel);
+  font: 700 18px var(--sans);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  backdrop-filter: blur(12px);
+  transition: var(--transition);
+  box-shadow: var(--shadow-card);
+  letter-spacing: 0.5px;
+}
+
+.mobile-start:hover {
+  border-color: var(--panel-border-hover);
+  box-shadow: var(--shadow-card-hover), var(--glow-sm);
+  transform: translateY(-2px);
+}
+
+.mobile-start:active {
+  transform: translateY(0);
+}
+
+.mobile-start:disabled {
+  opacity: 0.5;
+  cursor: wait;
+  transform: none;
+}
+
+.mobile-button {
+  position: fixed;
+  bottom: 26px;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
+  font: 600 28px/1 var(--sans);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  backdrop-filter: blur(6px);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-button:active {
+  background: rgba(34, 211, 238, 0.25);
+  border-color: var(--accent);
+}
+
+.mobile-thrust {
+  right: 26px;
+}
+
+.mobile-brake {
+  left: 26px;
+}
+
+.mobile-fire {
+  right: 26px;
+  bottom: 116px;
+  width: 60px;
+  height: 60px;
+  font-size: 22px;
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.mobile-fire:active {
+  background: rgba(239, 68, 68, 0.3);
+  border-color: #ef4444;
+}
+
+.mobile-boost {
+  right: 26px;
+  bottom: 190px;
+  width: 60px;
+  height: 60px;
+  font-size: 22px;
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.mobile-boost:active {
+  background: rgba(245, 158, 11, 0.3);
+  border-color: #f59e0b;
+}
+
+.mobile-hint {
+  position: fixed;
+  top: 20px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 13px var(--sans);
+  color: var(--dim);
+  pointer-events: none;
+  z-index: 10;
+}
+

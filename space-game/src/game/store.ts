@@ -1,0 +1,369 @@
+import { create } from 'zustand'
+import { createOrbs, randomOrbPosition, type Orb } from './pickups'
+import { createPlanets, type Planet } from './planets'
+import { createRng } from './rng'
+import { ship } from './shipState'
+import { ENERGY_MAX } from './constants'
+import type { Projectile } from './weapons'
+import type { Enemy } from './enemies'
+import { PLAYER_LIVES, PLAYER_MAX_HP } from './player'
+import type { RemotePlayer } from '../hooks/useMultiplayer'
+import type { PowerUp } from './powerups'
+import type { Asteroid } from './asteroids'
+import type { BlackHole } from './blackholes'
+import { createPowerUps } from './powerups'
+import { createAsteroids } from './asteroids'
+import { createBlackHoles, BLACKHOLE_COUNT } from './blackholes'
+import { type PlanetBase, createBase, buildStructure, upgradeStructure, removeStructure, type StructureType, getStructureCost, canBuild, STRUCTURE_DEFS } from './base'
+import { type CrewMember, INITIAL_CREW } from './shipInterior'
+import { guideEqual, playerGuideEqual, planetGuideEqual, getGameStartState, KILL_FEED_LIMIT, ROUND_TIME } from './storeHelpers'
+
+const rng = createRng(Date.now() >>> 0)
+const planets = createPlanets(rng)
+const powerups = createPowerUps(rng, 12)
+const asteroids = createAsteroids(rng, 40)
+const blackHoles = createBlackHoles(rng, BLACKHOLE_COUNT)
+
+/** Where the nearest orb is, for the HUD's direction arrow. */
+export interface Guide {
+  /** Distance in world units. */
+  distance: number
+  /** CSS rotation in degrees, 0 = straight up on screen. */
+  angle: number
+  /** How far off the nose, 0 = dead ahead, 1 = directly behind. */
+  offset: number
+  /** False when the orb is behind the ship, i.e. turn around. */
+  ahead: boolean
+}
+
+interface GameState {
+  score: number
+  /** Rounded speed for the HUD, refreshed on an interval, not every frame. */
+  speed: number
+  /** Energy for shooting, 0..100. Refreshed on the HUD interval. */
+  energy: number
+  /** Player HP for PvP. */
+  hp: number
+  /** Player lives for PvP. */
+  lives: number
+  guide: Guide
+  /**
+   * Stable array. Collected orbs are repositioned in place and never replaced,
+   * so the instanced renderer keeps its buffers and React does not re-render.
+   */
+  orbs: Orb[]
+  /** Stable array of planets, fixed for the lifetime of a run. */
+  planets: Planet[]
+  /** Projectiles in flight. Mutated in place by the game loop. */
+  projectiles: Projectile[]
+  /** Enemy ships. Mutated in place by the game loop. */
+  enemies: Enemy[]
+  /** Remote players in multiplayer mode. Updated from server state. */
+  remotePlayers: RemotePlayer[]
+  /** Power-up pickups. */
+  powerups: PowerUp[]
+  /** Asteroids drifting through the world. */
+  asteroids: Asteroid[]
+  /** Black holes with gravitational pull. */
+  blackHoles: BlackHole[]
+  /** Kill feed entries for the HUD. */
+  killFeed: KillFeedEntry[]
+  /** Round timer in seconds (counts down). 0 = round over. */
+  roundTime: number
+  /** Direction of last damage taken, in degrees for screen-edge flash. */
+  damageDirection: number | null
+  /** Timestamp of last hit confirmed (for hit marker). */
+  hitMarkerTime: number
+  /** Timestamp of last damage taken (for camera shake + damage flash). */
+  damageTime: number
+  /** Combo multiplier — consecutive kills without dying. */
+  combo: number
+  /** Camera view: 'chase' (third-person) or 'cockpit' (first-person). */
+  viewMode: 'chase' | 'cockpit'
+  /** Toggle between chase and cockpit camera. */
+  toggleViewMode: () => void
+  /** Game phase: menu → countdown → playing → gameover → countdown (restart). */
+  gamePhase: 'menu' | 'countdown' | 'playing' | 'gameover'
+  /** Countdown timer in seconds (3 → 0). */
+  countdownTime: number
+  /** Start a new game: reset state and enter countdown. */
+  startGame: () => void
+  /** Restart after game over: same as startGame. */
+  restartGame: () => void
+  /** End the game (called when lives reach 0). */
+  endGame: () => void
+  /** Tick the countdown timer. Returns true when countdown finishes. */
+  tickCountdown: (dt: number) => boolean
+  /** Current objective text shown in the HUD. */
+  objective: { text: string; progress: number; target: number } | null
+  /** Set the current objective. */
+  setObjective: (obj: { text: string; progress: number; target: number } | null) => void
+  /** Update objective progress. */
+  updateObjectiveProgress: (progress: number) => void
+  /** Surface mode: when the player has landed on a planet for Minecraft-style building. */
+  surfaceMode: { active: boolean; planetId: number; planetName: string; planetKind: string }
+  /** Enter surface mode (land on a planet). */
+  enterSurface: (planetId: number, planetName: string, planetKind: string) => void
+  /** Exit surface mode (launch back to space). */
+  exitSurface: () => void
+  /** Increments when a voxel is broken/placed so VoxelTerrain re-renders. */
+  surfaceVersion: number
+  bumpSurfaceVersion: () => void
+  /** Currently selected hotbar slot (0-8) for block placement. */
+  surfaceSelectedBlock: number
+  setSurfaceSelectedBlock: (index: number) => void
+  /** Whether the player's crosshair is currently over a solid block. */
+  surfaceTargeting: boolean
+  setSurfaceTargeting: (targeting: boolean) => void
+  /** Time of day as a 0..1 fraction of the day/night cycle. */
+  surfaceDayTime: number
+  setSurfaceDayTime: (t: number) => void
+  /** Timestamp of the last block break, for HUD break feedback. */
+  surfaceBreakTime: number
+  triggerSurfaceBreak: () => void
+  /** Military base system — one base per planet, multiple bases allowed. */
+  bases: PlanetBase[]
+  /** Claim a planet as a base. Fails silently if a base already exists on that planet. */
+  claimBase: (planetId: number, name: string) => void
+  /** Build a structure on a planet's base. */
+  buildBaseStructure: (planetId: number, type: StructureType, x: number, z: number) => void
+  /** Upgrade a structure on a planet's base. */
+  upgradeBaseStructure: (planetId: number, structureId: string) => void
+  /** Remove a structure from a planet's base. */
+  removeBaseStructure: (planetId: number, structureId: string) => void
+  /** Check if the player can afford a structure on a planet's base. */
+  canAffordStructure: (planetId: number, type: StructureType) => boolean
+  /** Get the base on a specific planet, if any. */
+  getBase: (planetId: number) => PlanetBase | undefined
+  /** Ship interior mode: walk around inside the ship to manage crew. */
+  shipInteriorMode: { active: boolean }
+  /** Enter the ship interior (press H in space). */
+  enterShipInterior: () => void
+  /** Exit the ship interior back to space. */
+  exitShipInterior: () => void
+  /** Crew members aboard the ship. */
+  crew: CrewMember[]
+  /** Assign a crew member to their role (activates their bonus). */
+  assignCrew: (id: string) => void
+  /** Unassign a crew member (removes their bonus). */
+  unassignCrew: (id: string) => void
+  /** Currently selected NPC for interaction (or null). */
+  interactNPC: string | null
+  setInteractNPC: (id: string | null) => void
+  collect: (ids: readonly number[]) => void
+  setSpeed: (speed: number) => void
+  setEnergy: (energy: number) => void
+  setHp: (hp: number, lives: number) => void
+  setGuide: (guide: Guide) => void
+  /** Guidance to the nearest enemy player for the HUD arrow. */
+  playerGuide: Guide & { name: string; color: string }
+  setPlayerGuide: (guide: Guide & { name: string; color: string }) => void
+  /** Guidance to the nearest planet for the HUD arrow. */
+  planetGuide: Guide & { kind: string; isBoss: boolean; hasShield: boolean; distance: number; name: string }
+  setPlanetGuide: (guide: Guide & { kind: string; isBoss: boolean; hasShield: boolean; distance: number; name: string }) => void
+  setProjectiles: (projectiles: Projectile[]) => void
+  setEnemies: (enemies: Enemy[]) => void
+  setRemotePlayers: (players: RemotePlayer[]) => void
+  setAsteroids: (asteroids: Asteroid[]) => void
+  addScore: (amount: number) => void
+  addKillFeed: (entry: KillFeedEntry) => void
+  setRoundTime: (time: number) => void
+  setDamageDirection: (dir: number | null) => void
+  triggerHitMarker: () => void
+  triggerDamage: (direction: number) => void
+  setCombo: (combo: number) => void
+}
+
+export interface KillFeedEntry {
+  id: number
+  killer: string
+  victim: string
+  killerColor: string
+  victimColor: string
+  weapon: string
+  time: number
+}
+
+let killFeedId = 1
+
+export const useGameStore = create<GameState>((set, get) => ({
+  score: 0,
+  speed: 0,
+  energy: ENERGY_MAX,
+  hp: PLAYER_MAX_HP,
+  lives: PLAYER_LIVES,
+  guide: { distance: 0, angle: 0, offset: 0, ahead: true },
+  playerGuide: { distance: 0, angle: 0, offset: 0, ahead: true, name: '', color: '#ef4444' },
+  planetGuide: { distance: 0, angle: 0, offset: 0, ahead: true, kind: '', isBoss: false, hasShield: false, name: '' },
+  killFeed: [],
+  roundTime: ROUND_TIME,
+  damageDirection: null,
+  hitMarkerTime: 0,
+  damageTime: 0,
+  combo: 0,
+  viewMode: 'chase',
+  toggleViewMode: () => set((state) => ({ viewMode: state.viewMode === 'chase' ? 'cockpit' : 'chase' })),
+  gamePhase: 'menu',
+  countdownTime: 0,
+  startGame: () => set(getGameStartState()),
+  restartGame: () => set(getGameStartState()),
+  endGame: () => set({ gamePhase: 'gameover' }),
+  tickCountdown: (dt) => {
+    const next = Math.max(0, get().countdownTime - dt)
+    if (next <= 0) {
+      set({ countdownTime: 0, gamePhase: 'playing' })
+      return true
+    }
+    set({ countdownTime: next })
+    return false
+  },
+  objective: null,
+  setObjective: (obj) => set({ objective: obj }),
+  updateObjectiveProgress: (progress) => {
+    const current = get().objective
+    if (!current) return
+    set({ objective: { ...current, progress } })
+  },
+  surfaceMode: { active: false, planetId: -1, planetName: '', planetKind: '' },
+  orbs: createOrbs(rng, ship.position, undefined, planets),
+  planets,
+  projectiles: [],
+  enemies: [],
+  remotePlayers: [],
+  powerups,
+  asteroids,
+  blackHoles,
+  collect: (ids) => {
+    if (ids.length === 0) return
+    const { orbs, planets } = get()
+    let collected = 0
+    for (const id of ids) {
+      const orb = orbs.find((candidate) => candidate.id === id)
+      if (!orb) continue
+      randomOrbPosition(rng, ship.position, orb.position, planets)
+      orb.phase = rng() * Math.PI * 2
+      collected += 1
+    }
+    // Only orbs that actually existed count, so a stale id cannot inflate the score.
+    if (collected > 0) set((state) => ({ score: state.score + collected }))
+  },
+  setEnergy: (energy) => {
+    const rounded = Math.round(energy)
+    if (rounded !== get().energy) set({ energy: rounded })
+  },
+  setHp: (hp, lives) => {
+    if (hp !== get().hp || lives !== get().lives) set({ hp, lives })
+  },
+  setSpeed: (speed) => {
+    const rounded = Math.round(speed)
+    if (rounded !== get().speed) set({ speed: rounded })
+  },
+  setGuide: (guide) => {
+    if (guideEqual(guide, get().guide)) return
+    set({ guide })
+  },
+  setPlayerGuide: (guide) => {
+    if (playerGuideEqual(guide, get().playerGuide)) return
+    set({ playerGuide: guide })
+  },
+  setPlanetGuide: (guide) => {
+    if (planetGuideEqual(guide, get().planetGuide)) return
+    set({ planetGuide: guide })
+  },
+  setProjectiles: (projectiles) => set({ projectiles }),
+  setEnemies: (enemies) => set({ enemies }),
+  setRemotePlayers: (players) => set({ remotePlayers: players }),
+  setAsteroids: (asteroids) => set({ asteroids }),
+  addScore: (amount) => {
+    if (amount === 0) return
+    set((state) => ({ score: state.score + amount }))
+  },
+  addKillFeed: (entry) => {
+    set((state) => ({
+      killFeed: [...state.killFeed, { ...entry, id: killFeedId++ }].slice(-KILL_FEED_LIMIT),
+    }))
+  },
+  setRoundTime: (time) => {
+    const rounded = Math.max(0, Math.round(time))
+    if (rounded !== get().roundTime) set({ roundTime: rounded })
+  },
+  setDamageDirection: (dir) => set({ damageDirection: dir }),
+  triggerHitMarker: () => set({ hitMarkerTime: Date.now() }),
+  triggerDamage: (direction) => set({ damageDirection: direction, damageTime: Date.now() }),
+  setCombo: (combo) => set({ combo }),
+  enterSurface: (planetId, planetName, planetKind) =>
+    set({ surfaceMode: { active: true, planetId, planetName, planetKind } }),
+  exitSurface: () =>
+    set({ surfaceMode: { active: false, planetId: -1, planetName: '', planetKind: '' } }),
+  surfaceVersion: 0,
+  bumpSurfaceVersion: () => set((state) => ({ surfaceVersion: state.surfaceVersion + 1 })),
+  surfaceSelectedBlock: 0,
+  setSurfaceSelectedBlock: (index) => set({ surfaceSelectedBlock: index }),
+  surfaceTargeting: false,
+  setSurfaceTargeting: (targeting) => {
+    if (targeting !== get().surfaceTargeting) set({ surfaceTargeting: targeting })
+  },
+  surfaceDayTime: 0,
+  setSurfaceDayTime: (t) => {
+    if (t !== get().surfaceDayTime) set({ surfaceDayTime: t })
+  },
+  surfaceBreakTime: 0,
+  triggerSurfaceBreak: () => set({ surfaceBreakTime: Date.now() }),
+  bases: [],
+  claimBase: (planetId, name) => {
+    // Don't claim if a base already exists on this planet.
+    if (get().bases.some((b) => b.planetId === planetId)) return
+    set((state) => ({ bases: [...state.bases, createBase(planetId, name)] }))
+  },
+  buildBaseStructure: (planetId, type, x, z) => {
+    const base = get().bases.find((b) => b.planetId === planetId)
+    if (!base) return
+    const cost = getStructureCost(base, type)
+    if (get().score < cost) return
+    if (!canBuild(base, type)) return
+    const newBase = buildStructure(base, type, x, z)
+    set((state) => ({
+      bases: state.bases.map((b) => b.planetId === planetId ? newBase : b),
+      score: get().score - cost,
+    }))
+  },
+  upgradeBaseStructure: (planetId, structureId) => {
+    const base = get().bases.find((b) => b.planetId === planetId)
+    if (!base) return
+    const struct = base.structures.find((s) => s.id === structureId)
+    if (!struct) return
+    const cost = STRUCTURE_DEFS[struct.type].cost * (struct.level + 1)
+    if (get().score < cost) return
+    const newBase = upgradeStructure(base, structureId)
+    set((state) => ({
+      bases: state.bases.map((b) => b.planetId === planetId ? newBase : b),
+      score: get().score - cost,
+    }))
+  },
+  removeBaseStructure: (planetId, structureId) => {
+    const base = get().bases.find((b) => b.planetId === planetId)
+    if (!base) return
+    const newBase = removeStructure(base, structureId)
+    set((state) => ({
+      bases: state.bases.map((b) => b.planetId === planetId ? newBase : b),
+    }))
+  },
+  canAffordStructure: (planetId, type) => {
+    const base = get().bases.find((b) => b.planetId === planetId)
+    if (!base) return false
+    return get().score >= getStructureCost(base, type)
+  },
+  getBase: (planetId) => get().bases.find((b) => b.planetId === planetId),
+  shipInteriorMode: { active: false },
+  enterShipInterior: () => set({ shipInteriorMode: { active: true } }),
+  exitShipInterior: () => set({ shipInteriorMode: { active: false }, interactNPC: null }),
+  crew: INITIAL_CREW,
+  assignCrew: (id) => set((state) => ({
+    crew: state.crew.map((c) => c.id === id ? { ...c, assigned: true } : c),
+  })),
+  unassignCrew: (id) => set((state) => ({
+    crew: state.crew.map((c) => c.id === id ? { ...c, assigned: false } : c),
+  })),
+  interactNPC: null,
+  setInteractNPC: (id) => set({ interactNPC: id }),
+}))

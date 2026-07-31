@@ -1,0 +1,159 @@
+/* Game phase overlays: countdown, game over, objective, tutorial — professional remaster */
+
+.countdown-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 100;
+}
+
+.countdown-number {
+  font-family: var(--mono);
+  font-size: 10rem;
+  font-weight: 800;
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 40px var(--accent-glow));
+  animation: countdown-pop 1s ease-out;
+}
+
+@keyframes countdown-pop {
+  0% { transform: scale(0.3); opacity: 0; }
+  20% { transform: scale(1.2); opacity: 1; }
+  80% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0; }
+}
+
+.game-over-card {
+  text-align: center;
+  gap: 1.25rem;
+}
+
+.game-over-card h2 {
+  font-size: 2.5rem;
+  font-weight: 800;
+  color: var(--danger);
+  margin: 0;
+  text-shadow: 0 0 30px var(--danger-glow);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.game-over-score {
+  font-family: var(--mono);
+  font-size: 1.75rem;
+  color: var(--ink);
+  margin: 0.5rem 0;
+  font-weight: 700;
+}
+
+.game-over-score::before {
+  content: 'Final Score: ';
+  color: var(--dim);
+  font-weight: 400;
+}
+
+.objective-display {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--gradient-panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 10px 20px;
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-card);
+  z-index: 50;
+  text-align: center;
+  min-width: 220px;
+  pointer-events: none;
+  animation: objective-slide-in 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes objective-slide-in {
+  from { opacity: 0; transform: translate(-50%, -12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.objective-text {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 6px;
+  letter-spacing: 0.3px;
+}
+
+.objective-bar {
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.objective-fill {
+  height: 100%;
+  background: var(--gradient-accent);
+  border-radius: 3px;
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: var(--glow-sm);
+}
+
+.objective-count {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-top: 4px;
+}
+
+.tutorial-hints {
+  position: fixed;
+  bottom: 120px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--gradient-panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  padding: 14px 22px;
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-card);
+  z-index: 40;
+  text-align: center;
+  pointer-events: none;
+  animation: tutorial-fade-in 0.5s ease-out;
+  max-width: 300px;
+}
+
+.tutorial-hint {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--dim);
+  line-height: 1.4;
+}
+
+.tutorial-hint kbd {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+@keyframes tutorial-fade-in {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
