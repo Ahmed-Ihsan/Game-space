@@ -2,34 +2,40 @@ import { useEffect, useState } from 'react'
 import { useGameStore } from '../game/store'
 import { CREW_ROLE_INFO, ROOMS, type CrewMember } from '../game/shipInterior'
 import { takeControl, usePointerLocked } from '../hooks/usePointerLock'
+import { isTouchDevice } from '../hooks/useTilt'
 import { KeyList } from './MenuPages'
+import { TouchWalk } from './TouchWalk'
 
 /** Walking inside the ship: who is on duty, who is near, and the crew panel. */
 export function ShipInteriorUI() {
   const crew = useGameStore((state) => state.crew)
   const talkingTo = useGameStore((state) => state.interactNPC)
   const exitShipInterior = useGameStore((state) => state.exitShipInterior)
-  const locked = usePointerLocked()
+  const setInteractNPC = useGameStore((state) => state.setInteractNPC)
+  const walking = usePointerLocked() || isTouchDevice
   const nearbyId = useNearbyCrew()
   const nearby = crew.find((member) => member.id === nearbyId)
   const selected = crew.find((member) => member.id === talkingTo)
 
   return (
     <div className="hud">
+      {isTouchDevice && !selected && <TouchWalk />}
       <div className="hud-top-left">
         <h2 className="place">Inside the ship</h2>
         <Roster crew={crew} />
       </div>
       <div className="hud-top-right hud-actions">
-        <button type="button" className="btn-solid" onClick={exitShipInterior}>Back to the controls <kbd>H</kbd></button>
+        <button type="button" className="btn-solid" onClick={exitShipInterior}>Back to flying <kbd>H</kbd></button>
       </div>
 
-      {locked && <div className="crosshair" />}
+      {walking && !selected && <div className="crosshair" />}
       {selected && <CrewPanel member={selected} />}
       {!selected && nearby && (
-        <p className="talk-prompt"><kbd>F</kbd> Talk to {nearby.name}, {CREW_ROLE_INFO[nearby.role].label.toLowerCase()}</p>
+        <button type="button" className="talk-prompt" onClick={() => setInteractNPC(nearby.id)}>
+          <kbd>F</kbd> Talk to {nearby.name}, {CREW_ROLE_INFO[nearby.role].label.toLowerCase()}
+        </button>
       )}
-      {!selected && !locked && (
+      {!selected && !walking && (
         <div className="walk-prompt">
           <button type="button" className="btn-solid" onClick={takeControl}>Walk around</button>
           <KeyList
@@ -66,7 +72,7 @@ function CrewPanel({ member }: { member: CrewMember }) {
   const role = CREW_ROLE_INFO[member.role]
   const close = () => {
     setInteractNPC(null)
-    takeControl()
+    if (!isTouchDevice) takeControl()
   }
 
   return (

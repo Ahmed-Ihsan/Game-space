@@ -5,13 +5,18 @@ import { PointerLockControls } from '@react-three/drei'
 import { Vector3 } from 'three'
 import { useGameStore } from '../game/store'
 import { isTextEntry } from '../hooks/isTextEntry'
-import { walkDirection } from '../game/walk'
+import { isTouchDevice } from '../hooks/useTilt'
+import { walkInput } from '../hooks/walkInput'
+import { turnView, walkDirection } from '../game/walk'
 import { ROOMS, CORRIDOR, INTERIOR_SPAWN, INTERACT_RANGE, type CrewMember } from '../game/shipInterior'
 
 const PLAYER_HEIGHT = 1.7
 const PLAYER_RADIUS = 0.35
 const MOVE_SPEED = 4.5
 const SPRINT_SPEED = 7
+
+/** Matches nothing. By default drei locks the mouse on any click, buttons included. */
+const LOCK_ONLY_FROM_HERE = '#none'
 
 /**
  * First-person controller for walking inside the ship.
@@ -81,15 +86,17 @@ export function InteriorController({ crew }: { crew: CrewMember[] }) {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1)
-    const locked = controls.current?.isLocked ?? false
+    const active = isTouchDevice || controls.current?.isLocked
 
-    // --- Movement input — only when pointer is locked ---
-    if (locked) {
-      const fwd = (keys.current['KeyW'] ? 1 : 0) - (keys.current['KeyS'] ? 1 : 0)
-      const strafe = (keys.current['KeyD'] ? 1 : 0) - (keys.current['KeyA'] ? 1 : 0)
+    // --- Movement input — only when pointer is locked, or by touch ---
+    if (active) {
+      turnView(camera.quaternion, walkInput.left, walkInput.up)
+      walkInput.left = walkInput.up = 0
+      const fwd = (keys.current['KeyW'] ? 1 : 0) - (keys.current['KeyS'] ? 1 : 0) + walkInput.forward
+      const strafe = (keys.current['KeyD'] ? 1 : 0) - (keys.current['KeyA'] ? 1 : 0) + walkInput.strafe
       const sprint = keys.current['ShiftLeft'] || keys.current['ShiftRight']
 
-      const speed = sprint ? SPRINT_SPEED : MOVE_SPEED
+      const speed = (sprint ? SPRINT_SPEED : MOVE_SPEED) * Math.min(1, Math.hypot(fwd, strafe))
 
       const dir = walkDirection(camera.quaternion, fwd, strafe)
 
@@ -135,7 +142,7 @@ export function InteriorController({ crew }: { crew: CrewMember[] }) {
     }
   })
 
-  return <PointerLockControls ref={controls} />
+  return isTouchDevice ? null : <PointerLockControls ref={controls} selector={LOCK_ONLY_FROM_HERE} />
 }
 
 // Door zones — rectangular areas around each doorway that are always walkable,

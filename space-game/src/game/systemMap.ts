@@ -3,7 +3,7 @@ import { WORLD_RADIUS } from './constants'
 import type { Planet, PlanetKind } from './planets'
 import type { Orb } from './pickups'
 import type { Enemy } from './enemies'
-import type { RemotePlayer } from '../hooks/useMultiplayer'
+import type { RemotePlayer } from './net'
 import { planetShortName } from './planetNames'
 
 /** Orbit radii. Must match ORBITAL_SHELLS in planets.ts. */

@@ -1,8 +1,9 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Object3D, type InstancedMesh } from 'three'
 import { useGameStore } from '../game/store'
-import type { EnemyKind } from '../game/enemies'
+import { ENEMY_KINDS, MAX_ENEMIES, type EnemyKind } from '../game/enemies'
+import { dartGeometry } from './dartGeometry'
 
 const dummy = new Object3D()
 
@@ -10,7 +11,7 @@ interface KindStyle {
   color: string
   glow: string
   scale: number
-  // coneGeometry args: [radius, height, radialSegments]
+  // dartGeometry args: [radius, height, radialSegments]
   geometry: [number, number, number]
 }
 
@@ -38,8 +39,6 @@ const KIND_STYLES: Record<EnemyKind, KindStyle> = {
   },
 }
 
-const KIND_ORDER: EnemyKind[] = ['fighter', 'interceptor', 'bomber']
-
 /**
  * Renders all active enemies as instanced meshes. Each kind gets its own
  * instanced mesh with a distinct color and geometry. Positions and
@@ -51,6 +50,10 @@ export function Enemies() {
   const interceptorMesh = useRef<InstancedMesh>(null!)
   const bomberMesh = useRef<InstancedMesh>(null!)
   const enemies = useGameStore((state) => state.enemies)
+  const geometries = useMemo(
+    () => new Map(ENEMY_KINDS.map((kind) => [kind, dartGeometry(...KIND_STYLES[kind].geometry)])),
+    [],
+  )
 
   useFrame(() => {
     const meshes: Record<EnemyKind, InstancedMesh | null> = {
@@ -74,7 +77,7 @@ export function Enemies() {
       counts[enemy.kind] = idx + 1
     }
 
-    for (const kind of KIND_ORDER) {
+    for (const kind of ENEMY_KINDS) {
       const meshRef = meshes[kind]
       if (!meshRef) continue
       meshRef.count = counts[kind]
@@ -84,16 +87,15 @@ export function Enemies() {
 
   return (
     <>
-      {KIND_ORDER.map((kind) => {
+      {ENEMY_KINDS.map((kind) => {
         const style = KIND_STYLES[kind]
         return (
           <instancedMesh
             key={kind}
             ref={kind === 'fighter' ? fighterMesh : kind === 'interceptor' ? interceptorMesh : bomberMesh}
-            args={[undefined, undefined, 15]}
+            args={[geometries.get(kind), undefined, MAX_ENEMIES]}
             frustumCulled={false}
           >
-            <coneGeometry args={style.geometry} />
             <meshStandardMaterial
               color={style.color}
               emissive={style.glow}

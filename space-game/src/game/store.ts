@@ -1,29 +1,46 @@
+import { Quaternion, Vector3 } from 'three'
 import { create } from 'zustand'
 import { createOrbs, randomOrbPosition, type Orb } from './pickups'
-import { createPlanets, type Planet } from './planets'
+import { createPlanets, restorePlanets, type Planet } from './planets'
 import { createRng } from './rng'
 import { loadSelectedSkin, recordRun, saveSelectedSkin } from './progression'
-import { resetShip, ship } from './shipState'
+import { resetShip, ship, SHIP_START } from './shipState'
 import { ENERGY_MAX } from './constants'
 import type { Projectile } from './weapons'
-import type { Enemy, EnemyKind } from './enemies'
+import { ENEMY_STATS, type Enemy, type EnemyKind } from './enemies'
 import { PLAYER_LIVES, PLAYER_MAX_HP } from './player'
-import type { RemotePlayer } from '../hooks/useMultiplayer'
+import type { RemotePlayer, SnapshotMessage } from './net'
 import type { PowerUp } from './powerups'
 import type { Asteroid } from './asteroids'
 import type { BlackHole } from './blackholes'
-import { createPowerUps } from './powerups'
-import { createAsteroids } from './asteroids'
+import { createPowerUps, POWERUP_COUNT } from './powerups'
+import { createAsteroids, ASTEROID_COUNT } from './asteroids'
 import { createBlackHoles, BLACKHOLE_COUNT } from './blackholes'
 import { type PlanetBase, createBase, buildStructure, upgradeStructure, removeStructure, type StructureType, getStructureCost, canBuild, STRUCTURE_DEFS } from './base'
 import { type CrewMember, INITIAL_CREW } from './shipInterior'
-import { guideEqual, playerGuideEqual, planetGuideEqual, getGameStartState, IN_SPACE, enemyKillEntry, KILL_FEED_LIMIT, ROUND_TIME, type RoundStats } from './storeHelpers'
+import { guideEqual, playerGuideEqual, planetGuideEqual, getGameStartState, IN_SPACE, enemyKillEntry, KILL_FEED_LIMIT, NO_RIVAL, ROUND_TIME, type RoundStats } from './storeHelpers'
 
 const rng = createRng(Date.now() >>> 0)
 const planets = createPlanets(rng)
-const powerups = createPowerUps(rng, 12)
-const asteroids = createAsteroids(rng, 40)
 const blackHoles = createBlackHoles(rng, BLACKHOLE_COUNT)
+const orbs = createOrbs(rng, ship.position, undefined, planets)
+
+/**
+ * The solo world, whole again. Planets keep their places, since bases and
+ * edited terrain belong to them; everything that drifts or runs out is new.
+ */
+function freshSoloWorld() {
+  restorePlanets(planets)
+  const start = new Vector3(...SHIP_START)
+  for (const orb of orbs) randomOrbPosition(rng, start, orb.position, planets)
+  return {
+    // A new array: moons, rings and shields are built from it.
+    planets: [...planets],
+    blackHoles,
+    powerups: createPowerUps(rng, POWERUP_COUNT),
+    asteroids: createAsteroids(rng, ASTEROID_COUNT),
+  }
+}
 
 /** Where the nearest orb is, for the HUD's direction arrow. */
 export interface Guide {
@@ -69,8 +86,10 @@ interface GameState {
   projectiles: Projectile[]
   /** Enemy ships. Mutated in place by the game loop. */
   enemies: Enemy[]
-  /** Remote players in multiplayer mode. Updated from server state. */
+  /** The other pilots on the server. */
   remotePlayers: RemotePlayer[]
+  /** This player as the server sees them. Null in solo play. */
+  self: RemotePlayer | null
   /** Power-up pickups. */
   powerups: PowerUp[]
   /** Asteroids drifting through the world. */
@@ -106,7 +125,14 @@ interface GameState {
   setPaused: (paused: boolean) => void
   /** Flying on a multiplayer server. */
   online: boolean
-  setOnline: (online: boolean) => void
+  /** This player's id on the server. */
+  playerId: number
+  /** Move to a server's world, built from its seed. */
+  enterOnline: (playerId: number, seed: number) => void
+  /** Take over what the server says. Ignored unless online. */
+  applySnapshot: (snapshot: SnapshotMessage) => void
+  /** Tell everything built from the planets that one was lost or lost its shield. */
+  refreshPlanets: () => void
   /** Leave the current game for the main menu. */
   quitToMenu: () => void
   /** Selected ship paint. */
@@ -179,7 +205,7 @@ interface GameState {
   setEnergy: (energy: number) => void
   setHp: (hp: number, lives: number) => void
   setGuide: (guide: Guide) => void
-  /** Guidance to the nearest enemy player for the HUD arrow. */
+  /** Guidance to the nearest rival online, or radar contact in solo play. */
   playerGuide: Guide & { name: string; color: string }
   setPlayerGuide: (guide: Guide & { name: string; color: string }) => void
   /** Guidance to the nearest planet for the HUD arrow. */
@@ -187,7 +213,6 @@ interface GameState {
   setPlanetGuide: (guide: PlanetGuide) => void
   setProjectiles: (projectiles: Projectile[]) => void
   setEnemies: (enemies: Enemy[]) => void
-  setRemotePlayers: (players: RemotePlayer[]) => void
   setAsteroids: (asteroids: Asteroid[]) => void
   addScore: (amount: number) => void
   /** Kills, deaths and best combo of the current round. */
@@ -212,6 +237,28 @@ export interface KillFeedEntry {
   time: number
 }
 
+/** No game in progress: a whole ship, no points, and nobody else around. */
+const EMPTY_SPACE = {
+  ...IN_SPACE,
+  paused: false,
+  hp: PLAYER_MAX_HP,
+  lives: PLAYER_LIVES,
+  energy: ENERGY_MAX,
+  speed: 0,
+  score: 0,
+  combo: 0,
+  killFeed: [],
+  objective: null,
+  self: null,
+  remotePlayers: [],
+  enemies: [],
+  projectiles: [],
+  damageDirection: null,
+  damageTime: 0,
+  hitMarkerTime: 0,
+  playerGuide: NO_RIVAL,
+}
+
 export const useGameStore = create<GameState>((set, get) => ({
   score: 0,
   speed: 0,
@@ -219,7 +266,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   hp: PLAYER_MAX_HP,
   lives: PLAYER_LIVES,
   guide: { distance: 0, angle: 0, offset: 0, ahead: true },
-  playerGuide: { distance: 0, angle: 0, offset: 0, ahead: true, name: '', color: '#ef4444' },
+  playerGuide: NO_RIVAL,
   planetGuide: { distance: 0, angle: 0, offset: 0, ahead: true, kind: '', isBoss: false, hasShield: false, name: '', canLand: false },
   killFeed: [],
   roundTime: ROUND_TIME,
@@ -232,31 +279,70 @@ export const useGameStore = create<GameState>((set, get) => ({
   toggleViewMode: () => set((state) => ({ viewMode: state.viewMode === 'chase' ? 'cockpit' : 'chase' })),
   gamePhase: 'menu',
   countdownTime: 0,
-  startGame: () => set(getGameStartState()),
-  restartGame: () => set(getGameStartState()),
+  startGame: () => set({ ...getGameStartState(), ...freshSoloWorld() }),
+  restartGame: () => get().startGame(),
   paused: false,
   setPaused: (paused) => set({ paused }),
   online: false,
-  setOnline: (online) => set({ online }),
-  quitToMenu: () => {
+  playerId: -1,
+  enterOnline: (playerId, seed) => {
     resetShip()
     set({
-      gamePhase: 'menu',
-      paused: false,
-      online: false,
-      hp: PLAYER_MAX_HP,
-      lives: PLAYER_LIVES,
-      energy: ENERGY_MAX,
-      speed: 0,
-      score: 0,
-      combo: 0,
-      killFeed: [],
-      objective: null,
-      ...IN_SPACE,
-      remotePlayers: [],
-      enemies: [],
-      projectiles: [],
+      ...EMPTY_SPACE,
+      online: true,
+      playerId,
+      planets: createPlanets(createRng(seed)),
+      // The server has none of these.
+      asteroids: [],
+      blackHoles: [],
+      powerups: [],
     })
+  },
+  applySnapshot: (snapshot) => {
+    const { online, playerId, orbs, planets, hp, damageTime } = get()
+    if (!online) return
+    for (const { id, position } of snapshot.orbs) orbs[id]?.position.fromArray(position)
+    let changed = false
+    for (const { id, ...now } of snapshot.planets) {
+      const planet = planets[id]
+      if (!planet) continue
+      changed ||= planet.destroyed !== now.destroyed || planet.shieldHp > 0 !== now.shieldHp > 0
+      Object.assign(planet, now)
+    }
+    const self = snapshot.players.find((player) => player.id === playerId) ?? null
+    set({
+      self,
+      remotePlayers: snapshot.players.filter((player) => player.id !== playerId),
+      planets: changed ? [...planets] : planets,
+      enemies: snapshot.enemies.map(({ id, kind, hp, position, velocity, quaternion }) => ({
+        id,
+        kind,
+        hp,
+        maxHp: ENEMY_STATS[kind].hp,
+        position: new Vector3(...position),
+        velocity: new Vector3(...velocity),
+        quaternion: new Quaternion(...quaternion),
+      })),
+      projectiles: snapshot.projectiles.map(({ id, ownerId, position, velocity }) => ({
+        id,
+        ownerId,
+        position: new Vector3(...position),
+        velocity: new Vector3(...velocity),
+        life: 1,
+      })),
+      ...(self && {
+        hp: Math.ceil(self.hp),
+        lives: self.lives,
+        score: self.score,
+        energy: Math.round(self.energy),
+        damageTime: self.hp < hp && Math.ceil(self.hp) !== hp ? Date.now() : damageTime,
+      }),
+    })
+  },
+  refreshPlanets: () => set((state) => ({ planets: [...state.planets] })),
+  quitToMenu: () => {
+    resetShip()
+    set({ ...EMPTY_SPACE, ...freshSoloWorld(), gamePhase: 'menu', online: false, playerId: -1 })
   },
   skinId: loadSelectedSkin(),
   setSkin: (id) => {
@@ -286,13 +372,14 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ objective: { ...current, progress } })
   },
   surfaceMode: { active: false, planetId: -1, planetName: '', planetKind: '' },
-  orbs: createOrbs(rng, ship.position, undefined, planets),
+  orbs,
   planets,
   projectiles: [],
   enemies: [],
   remotePlayers: [],
-  powerups,
-  asteroids,
+  self: null,
+  powerups: createPowerUps(rng, POWERUP_COUNT),
+  asteroids: createAsteroids(rng, ASTEROID_COUNT),
   blackHoles,
   collect: (ids) => {
     if (ids.length === 0) return
@@ -333,7 +420,6 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
   setProjectiles: (projectiles) => set({ projectiles }),
   setEnemies: (enemies) => set({ enemies }),
-  setRemotePlayers: (players) => set({ remotePlayers: players }),
   setAsteroids: (asteroids) => set({ asteroids }),
   addScore: (amount) => {
     if (amount === 0) return

@@ -3,8 +3,10 @@ import { useGameStore } from '../game/store'
 import { BLOCK_COLORS, ORE_VALUES } from '../game/voxelTypes'
 import { setBaseMenuOpen } from '../hooks/useInput'
 import { takeControl, usePointerLocked } from '../hooks/usePointerLock'
+import { isTouchDevice } from '../hooks/useTilt'
 import { KeyList } from './MenuPages'
 import { PauseButton } from './PauseButton'
+import { TouchWalk } from './TouchWalk'
 
 const WORLD_KINDS: Record<string, string> = {
   ice: 'Ice world',
@@ -24,6 +26,7 @@ export function SurfaceHUD() {
 
   return (
     <div className="hud">
+      {isTouchDevice && <TouchWalk blocks />}
       <div className="hud-top-left">
         <h2 className="place">{surface.planetName}</h2>
         <p className="place-detail">{WORLD_KINDS[surface.planetKind]}, <LocalTime /></p>
@@ -35,7 +38,7 @@ export function SurfaceHUD() {
         <button type="button" className="btn-solid" onClick={exitSurface}>Launch <kbd>L</kbd></button>
       </div>
 
-      {locked ? (
+      {locked || isTouchDevice ? (
         <div className="crosshair" data-targeting={targeting} />
       ) : (
         <div className="walk-prompt">

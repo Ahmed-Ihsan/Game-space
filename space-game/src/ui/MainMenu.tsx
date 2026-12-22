@@ -49,7 +49,6 @@ export function MainMenu() {
 function OnlineGame({ onRetry, onLeave }: { onRetry: () => void; onLeave: () => void }) {
   const { status, join } = useMultiplayer(SERVER_URL)
   const online = useGameStore((state) => state.online)
-  const setOnline = useGameStore((state) => state.setOnline)
   const quitToMenu = useGameStore((state) => state.quitToMenu)
   const [name, setName] = useState(loadPlayerName)
   const [joined, setJoined] = useState(false)
@@ -95,7 +94,6 @@ function OnlineGame({ onRetry, onLeave }: { onRetry: () => void; onLeave: () => 
               savePlayerName(pilot)
               join(pilot)
               if (isTouchDevice) void enableTilt()
-              setOnline(true)
               setJoined(true)
             }}
           >
@@ -110,11 +108,13 @@ function OnlineGame({ onRetry, onLeave }: { onRetry: () => void; onLeave: () => 
 }
 
 function Scoreboard() {
-  const players = useGameStore((state) => state.remotePlayers)
+  const self = useGameStore((state) => state.self)
+  const rivals = useGameStore((state) => state.remotePlayers)
+  const players = self ? [self, ...rivals] : rivals
   return (
     <ol className="scoreboard" aria-label="Players">
-      {[...players].sort((a, b) => b.score - a.score).map((player) => (
-        <li key={player.id} data-alive={player.alive}>
+      {players.toSorted((a, b) => b.score - a.score).map((player) => (
+        <li key={player.id} data-alive={player.alive} data-self={player === self}>
           <span className="scoreboard-dot" style={{ background: player.color }} />
           <span>{player.name}</span>
           <span className="scoreboard-score">{player.score}</span>

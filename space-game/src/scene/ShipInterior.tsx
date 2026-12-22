@@ -23,8 +23,9 @@ export function ShipInterior() {
       <color attach="background" args={['#080c14']} />
       <fog attach="fog" args={['#080c14', 8, 30]} />
 
-      {/* Stronger ambient so the interior is always visible */}
-      <ambientLight intensity={0.5} />
+      {/* Surfaces here stay mostly non-metallic: there is nothing for metal to
+          reflect, and it would render black. */}
+      <ambientLight intensity={2} />
 
       {/* Room-specific lights — higher intensity for visibility */}
       {Object.values(ROOMS).map((room) => (
@@ -36,7 +37,7 @@ export function ShipInterior() {
             (room.bounds.minZ + room.bounds.maxZ) / 2,
           ]}
           color={room.lightColor}
-          intensity={room.lightIntensity * 15}
+          intensity={room.lightIntensity * 40}
           distance={18}
           decay={1.5}
         />
@@ -80,7 +81,7 @@ function Floor() {
   return (
     <mesh position={[(minX + maxX) / 2, 0, (minZ + maxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
       <planeGeometry args={[maxX - minX, maxZ - minZ]} />
-      <meshStandardMaterial color="#1a1f2e" metalness={0.8} roughness={0.4} />
+      <meshStandardMaterial color="#4a5478" metalness={0.2} roughness={0.6} />
     </mesh>
   )
 }
@@ -90,7 +91,7 @@ function Ceiling() {
   return (
     <mesh position={[(minX + maxX) / 2, WALL_HEIGHT, (minZ + maxZ) / 2]} rotation={[Math.PI / 2, 0, 0]}>
       <planeGeometry args={[maxX - minX, maxZ - minZ]} />
-      <meshStandardMaterial color="#0f1420" metalness={0.6} roughness={0.6} />
+      <meshStandardMaterial color="#39415f" metalness={0.1} roughness={0.8} />
     </mesh>
   )
 }
@@ -205,7 +206,7 @@ function Wall({ position, size }: { position: [number, number, number]; size: [n
   return (
     <mesh position={position} castShadow receiveShadow>
       <boxGeometry args={size} />
-      <meshStandardMaterial color="#1e2638" metalness={0.7} roughness={0.3} />
+      <meshStandardMaterial color="#5f6b94" metalness={0.15} roughness={0.7} />
     </mesh>
   )
 }
@@ -264,7 +265,7 @@ function ConsoleScreen({ room }: { room: typeof ROOMS[keyof typeof ROOMS] }) {
       {/* Console desk */}
       <mesh position={[screenX, 1, screenZ + (Math.abs(doorPos[2] - room.bounds.minZ) < 0.5 ? -0.4 : 0.4)]}>
         <boxGeometry args={[2, 0.08, 0.6]} />
-        <meshStandardMaterial color="#2a3245" metalness={0.8} roughness={0.2} />
+        <meshStandardMaterial color="#2a3245" metalness={0.2} roughness={0.2} />
       </mesh>
     </group>
   )
@@ -277,7 +278,7 @@ function BridgeViewport() {
       {/* Viewport frame */}
       <mesh position={[0, 2, 0]}>
         <boxGeometry args={[8.5, 3.2, 0.1]} />
-        <meshStandardMaterial color="#2a3245" metalness={0.8} roughness={0.2} />
+        <meshStandardMaterial color="#2a3245" metalness={0.2} roughness={0.2} />
       </mesh>
       {/* Viewport glass — dark with subtle blue glow */}
       <mesh position={[0, 2, 0.06]}>
@@ -338,7 +339,7 @@ function Bunks() {
       {[0, 1.5].map((y) => (
         <mesh key={y} position={[0, 0.3 + y, 0]}>
           <boxGeometry args={[1.5, 0.12, 2]} />
-          <meshStandardMaterial color="#3a3a4a" metalness={0.6} roughness={0.4} />
+          <meshStandardMaterial color="#3a3a4a" metalness={0.2} roughness={0.4} />
         </mesh>
       ))}
       {/* Mattresses */}
@@ -352,7 +353,7 @@ function Bunks() {
       {[0.7, -0.7].map((x) => (
         <mesh key={`pole-${x}`} position={[x, 1, 0.9]}>
           <cylinderGeometry args={[0.04, 0.04, 2]} />
-          <meshStandardMaterial color="#555" metalness={0.8} roughness={0.2} />
+          <meshStandardMaterial color="#555" metalness={0.2} roughness={0.2} />
         </mesh>
       ))}
     </group>
@@ -372,7 +373,7 @@ function CargoCrates() {
       {crates.map((c, i) => (
         <mesh key={i} position={c.pos as [number, number, number]}>
           <boxGeometry args={c.size as [number, number, number]} />
-          <meshStandardMaterial color={c.color} metalness={0.5} roughness={0.6} />
+          <meshStandardMaterial color={c.color} metalness={0.2} roughness={0.6} />
         </mesh>
       ))}
     </group>
@@ -404,7 +405,7 @@ function NPC({ member }: { member: CrewMember }) {
         <capsuleGeometry args={[0.22, 0.6, 4, 8]} />
         <meshStandardMaterial
           color={member.assigned ? member.color : '#4a5568'}
-          metalness={0.3}
+          metalness={0.2}
           roughness={0.6}
           emissive={member.assigned ? member.color : '#000000'}
           emissiveIntensity={member.assigned ? 0.15 : 0}

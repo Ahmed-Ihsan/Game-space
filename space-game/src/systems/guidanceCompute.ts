@@ -4,8 +4,12 @@ import { DOCKING_RANGE } from '../game/planetGameplay'
 import { planetName } from '../game/planetNames'
 import type { Orb } from '../game/pickups'
 import type { Planet } from '../game/planets'
-import type { RemotePlayer } from '../hooks/useMultiplayer'
-import type { Guide, PlanetGuide } from '../game/store'
+import type { RemotePlayer } from '../game/net'
+import { useGameStore, type Guide, type PlanetGuide } from '../game/store'
+import { NO_RIVAL } from '../game/storeHelpers'
+
+/** Anything the red arrow can point at. */
+export type Rival = Pick<RemotePlayer, 'alive' | 'position' | 'name' | 'color'>
 
 /** Shared scratch vector — avoids per-frame allocation. */
 const scratch = new Vector3()
@@ -22,7 +26,7 @@ export function computeGuidance(
   shipPos: Vector3,
   orbs: readonly Orb[],
   planets: readonly Planet[],
-  remotePlayers: readonly RemotePlayer[],
+  remotePlayers: readonly Rival[],
 ): {
   orb: Guide | null
   player: (Guide & { name: string; color: string }) | null
@@ -98,4 +102,13 @@ export function computeGuidance(
   }
 
   return { orb: orbGuide, player: playerGuide, planet: planetGuide }
+}
+
+/** Computes the guidance and shows it in the HUD. */
+export function publishGuidance(...args: Parameters<typeof computeGuidance>): void {
+  const { orb, player, planet } = computeGuidance(...args)
+  const { setGuide, setPlayerGuide, setPlanetGuide } = useGameStore.getState()
+  if (orb) setGuide(orb)
+  setPlayerGuide(player ?? NO_RIVAL)
+  if (planet) setPlanetGuide(planet)
 }

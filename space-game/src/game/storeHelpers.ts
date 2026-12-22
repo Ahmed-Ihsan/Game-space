@@ -25,6 +25,15 @@ export interface RoundStats {
   maxCombo: number
 }
 
+export const ENEMY_LABELS: Record<EnemyKind, string> = {
+  fighter: 'Fighter',
+  interceptor: 'Interceptor',
+  bomber: 'Bomber',
+}
+
+/** No rival or radar contact to point at. */
+export const NO_RIVAL = { distance: 0, angle: 0, offset: 0, ahead: true, name: '', color: '' }
+
 let killFeedId = 1
 
 /** Kill feed line for an enemy the player shot down. */
@@ -32,7 +41,7 @@ export function enemyKillEntry(kind: EnemyKind): KillFeedEntry {
   return {
     id: killFeedId++,
     killer: 'You',
-    victim: kind[0].toUpperCase() + kind.slice(1),
+    victim: ENEMY_LABELS[kind],
     killerColor: '#67e8f9',
     victimColor: '#f87171',
     weapon: 'laser',
@@ -103,6 +112,9 @@ export function getGameStartState() {
     killFeed: [] as KillFeedEntry[],
     enemies: [] as Enemy[],
     projectiles: [] as Projectile[],
+    damageTime: 0,
+    hitMarkerTime: 0,
+    playerGuide: NO_RIVAL,
     objective: { text: OBJECTIVE_TEXT, progress: 0, target: OBJECTIVE_TARGET },
   }
 }

@@ -80,8 +80,8 @@ export const CORRIDOR = { minX: -4, maxX: 4, minZ: -4, maxZ: 4, minY: 0, maxY: 4
 export const CREW_ROLE_INFO: Record<CrewRole, { label: string; bonus: string; multiplier: number; color: string }> = {
   pilot: { label: 'Pilot', bonus: '+15% turn rate', multiplier: 1.15, color: '#3b82f6' },
   engineer: { label: 'Engineer', bonus: '+20% boost duration', multiplier: 1.20, color: '#f97316' },
-  medic: { label: 'Medic', bonus: '+25% shield regen', multiplier: 1.25, color: '#10b981' },
-  gunner: { label: 'Gunner', bonus: '+10% weapon damage', multiplier: 1.10, color: '#ef4444' },
+  medic: { label: 'Medic', bonus: '+1 hull a second', multiplier: 1, color: '#10b981' },
+  gunner: { label: 'Gunner', bonus: '+30% damage to planets', multiplier: 1.30, color: '#ef4444' },
   quartermaster: { label: 'Quartermaster', bonus: '+25% score gain', multiplier: 1.25, color: '#fbbf24' },
 }
 
@@ -136,13 +136,14 @@ export const INITIAL_CREW: CrewMember[] = [
 // ── Bonus helpers ──
 
 /**
- * Returns the aggregate bonus multipliers from all assigned crew.
+ * Returns the aggregate bonuses from all assigned crew: multipliers, except
+ * `hullRepair`, which is hull points per second.
  * Used by the game loop to apply passive bonuses during flight.
  */
 export function getCrewBonuses(crew: CrewMember[]) {
   let turnRate = 1
   let boostDuration = 1
-  let shieldRegen = 1
+  let hullRepair = 0
   let weaponDamage = 1
   let scoreGain = 1
 
@@ -152,17 +153,17 @@ export function getCrewBonuses(crew: CrewMember[]) {
     switch (member.role) {
       case 'pilot': turnRate *= info.multiplier; break
       case 'engineer': boostDuration *= info.multiplier; break
-      case 'medic': shieldRegen *= info.multiplier; break
+      case 'medic': hullRepair += info.multiplier; break
       case 'gunner': weaponDamage *= info.multiplier; break
       case 'quartermaster': scoreGain *= info.multiplier; break
     }
   }
 
-  return { turnRate, boostDuration, shieldRegen, weaponDamage, scoreGain }
+  return { turnRate, boostDuration, hullRepair, weaponDamage, scoreGain }
 }
 
 /** Player spawn position in the interior (bridge entrance). */
-export const INTERIOR_SPAWN: [number, number, number] = [0, 1.7, -8]
+export const INTERIOR_SPAWN: [number, number, number] = [0, 1.7, -5]
 
 /** Interaction range for talking to NPCs. */
 export const INTERACT_RANGE = 2.5

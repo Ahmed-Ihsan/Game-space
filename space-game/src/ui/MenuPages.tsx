@@ -190,6 +190,8 @@ const TOUCH_CONTROLS: [string, string][] = [
   ['Tap Boost', 'Jump ahead, for some energy'],
   ['Tap Fire', 'Shoot, for some energy'],
   ['Tap the small map', 'See the whole system'],
+  ['Tap Menu', 'Walk around the ship, open your bases, or change the view'],
+  ['On foot, use the stick', 'Walk. Drag anywhere else to look around.'],
 ]
 
 const CONTROLS: { title: string; keys: [string[], string][] }[] = [

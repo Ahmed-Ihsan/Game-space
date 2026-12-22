@@ -1,6 +1,7 @@
 import { Euler, Quaternion, Vector3 } from 'three'
 import {
   BANK_SMOOTHING,
+  BOOST_FORCE,
   BOUNDARY_PUSH,
   BRAKE_DRAG,
   DRAG,
@@ -62,6 +63,16 @@ export function forwardDirection(state: ShipState, target = new Vector3()): Vect
   return target.copy(FORWARD).applyQuaternion(state.quaternion)
 }
 
+/**
+ * Pushes the ship forward for one step of a boost with `remaining` seconds to
+ * go. Returns the seconds left after it.
+ */
+export function stepBoost(state: ShipState, remaining: number, dt: number): number {
+  const burn = Math.min(Math.max(0, remaining), dt)
+  if (burn > 0) state.velocity.addScaledVector(forwardDirection(state, heading), BOOST_FORCE * burn)
+  return Math.max(0, remaining) - burn
+}
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 // Reused across frames so the hot loop allocates nothing.
@@ -75,12 +86,14 @@ const gravity = new Vector3()
  * Advances the ship by one step. Mutates and returns `state`, which is what the
  * render loop wants, and is still straightforward to assert on in tests.
  * Planets are optional: passing them adds gravity and soft-bounce collisions.
+ * `turnRate` scales how fast the pointer turns the ship.
  */
 export function stepFlight(
   state: ShipState,
   input: FlightInput,
   dt: number,
   planets: readonly Planet[] = [],
+  turnRate = 1,
 ): ShipState {
   const step = clamp(dt, 0, MAX_DT)
   const pointerX = clamp(input.pointer.x, -1, 1)
@@ -88,7 +101,7 @@ export function stepFlight(
 
   // Angular rates are applied in the ship's local frame, which keeps steering
   // consistent at any attitude and cannot gimbal-lock.
-  turn.set(pointerY * PITCH_RATE * step, -pointerX * YAW_RATE * step, -clamp(input.roll, -1, 1) * ROLL_RATE * step)
+  turn.set(pointerY * PITCH_RATE * turnRate * step, -pointerX * YAW_RATE * turnRate * step, -clamp(input.roll, -1, 1) * ROLL_RATE * step)
   state.quaternion.multiply(turnQuaternion.setFromEuler(turn)).normalize()
 
   // Bank is cosmetic: the ship leans into the turn and levels out again.

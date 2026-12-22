@@ -129,6 +129,7 @@
 .scoreboard { position: fixed; top: 150px; left: var(--edge); display: grid; gap: 4px; pointer-events: none; }
 .scoreboard li { display: flex; align-items: center; gap: 8px; }
 .scoreboard li[data-alive='false'] { color: var(--haze); text-decoration: line-through; }
+.scoreboard li[data-self='true'] { font-weight: 600; }
 .scoreboard-dot { width: 10px; height: 10px; border-radius: 50%; }
 .scoreboard-score { margin-left: auto; padding-left: 16px; font-weight: 600; }
 
@@ -141,6 +142,10 @@
   .menu-list { margin-top: 10px; }
   .menu-item { padding: 4px 0; font-size: 20px; }
   .final-score strong { font-size: 56px; }
+}
+@media (max-height: 400px) and (orientation: landscape) {
+  .limb-content { padding-block: 12px; }
+  .menu-item { padding: 2px 0; font-size: 18px; }
 }
 
 /* Upright phones: the planet rises from below instead. */

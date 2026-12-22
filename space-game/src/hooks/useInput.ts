@@ -128,7 +128,7 @@ export function useInput(): FlightInput {
       // Map toggle: M or Tab. One-shot on keydown.
       if (MAP_KEYS.has(event.code) && flying && !baseMenuOpen) setMapOpen(!mapOpen)
       // Base menu toggle: B. One-shot on keydown.
-      if (BASE_KEYS.has(event.code) && !shipInteriorMode.active) setBaseMenuOpen(!baseMenuOpen)
+      if (BASE_KEYS.has(event.code) && !shipInteriorMode.active && !online) setBaseMenuOpen(!baseMenuOpen)
       // Ship interior toggle: H. One-shot on keydown. Only works when playing
       // and not in surface mode (the InteriorController also handles H to exit).
       if (INTERIOR_KEYS.has(event.code) && !baseMenuOpen) {

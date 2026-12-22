@@ -83,7 +83,8 @@ function ObjectiveBar() {
 
 /**
  * Hull and energy wrap around the aiming point, where the eyes already are.
- * The arrows on the ring point at the nearest orb, planet and rival.
+ * The arrows on the ring point at the nearest orb and planet, and at the
+ * nearest rival online or radar contact in solo play.
  */
 function Reticle() {
   const hp = useGameStore((state) => state.hp)
@@ -170,6 +171,7 @@ const PLANET_KINDS: Record<string, string> = {
 
 function PlanetPrompt() {
   const planet = useGameStore((state) => state.planetGuide)
+  const online = useGameStore((state) => state.online)
   if (!planet.name) return null
   return (
     <div className="hud-planet">
@@ -179,7 +181,7 @@ function PlanetPrompt() {
       <p className="hud-planet-detail">
         {planet.isBoss ? 'Boss planet' : PLANET_KINDS[planet.kind]}, {planet.distance} m {where(planet)}
       </p>
-      {planet.canLand && !isTouchDevice && (
+      {planet.canLand && !online && (
         <div className="hud-planet-actions">
           <button type="button" className="btn-solid" onClick={() => { input.land = true }}>Land <kbd>L</kbd></button>
           <button type="button" className="btn-quiet" onClick={() => setBaseMenuOpen(true)}>Bases <kbd>B</kbd></button>

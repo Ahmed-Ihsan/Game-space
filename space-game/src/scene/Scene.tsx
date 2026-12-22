@@ -5,6 +5,7 @@ import { BulletTracers } from './BulletTracers'
 import { ChaseCamera } from './ChaseCamera'
 import { CockpitCamera } from './CockpitCamera'
 import { CockpitInterior } from './CockpitInterior'
+import { Defenders } from './Defenders'
 import { Dust } from './Dust'
 import { Enemies } from './Enemies'
 import { EngineTrail } from './EngineTrail'
@@ -69,6 +70,7 @@ export function Scene() {
       <PowerUps />
       <BulletTracers />
       <Enemies />
+      <Defenders />
       <RemoteShips />
       <EngineTrail />
       <ShieldEffect />

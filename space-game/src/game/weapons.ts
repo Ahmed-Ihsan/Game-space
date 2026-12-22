@@ -2,6 +2,11 @@ import { Line3, Vector3 } from 'three'
 
 /** Damage dealt by a single projectile impact. */
 export const SHOT_DAMAGE = 25
+/** `ownerId` of shots no pilot fired. Pilots have ids from 0 up. */
+export const HOSTILE = -1
+export const BASE_GUNS = -2
+/** The pilot's own id in solo play. */
+export const SOLO_PILOT = 0
 /** Muzzle velocity in units/s. */
 export const SHOT_SPEED = 220
 /** Seconds before an unhit projectile despawns. */
@@ -18,7 +23,7 @@ export interface Projectile {
   velocity: Vector3
   /** Seconds remaining before despawn. */
   life: number
-  /** Player id that fired this projectile, for kill attribution. -1 = enemy/environment. */
+  /** Player id that fired this projectile, or HOSTILE or BASE_GUNS. */
   ownerId: number
 }
 
@@ -30,13 +35,13 @@ const closest = new Vector3()
 /**
  * Spawns a projectile from `origin` travelling along `direction` (normalised
  * in place). Returns null if the cap has been reached. `ownerId` tracks who
- * fired it so the server can attribute kills correctly (default -1 = no owner).
+ * fired it, which decides what it can hit and who scores.
  */
 export function createProjectile(
   origin: Vector3,
   direction: Vector3,
   existing: readonly Projectile[],
-  ownerId = -1,
+  ownerId = HOSTILE,
 ): Projectile | null {
   if (existing.length >= MAX_PROJECTILES) return null
   const dir = direction.lengthSq() > 1e-6 ? direction.clone().normalize() : new Vector3(0, 0, -1)

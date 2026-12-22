@@ -9,7 +9,22 @@ export function FlightEvents() {
       <DamageDirection />
       <HitMarker />
       <KillFeed />
+      <ShipLost />
     </>
+  )
+}
+
+function ShipLost() {
+  const lost = useGameStore((state) => state.hp === 0)
+  const lives = useGameStore((state) => state.lives)
+  const online = useGameStore((state) => state.online)
+  if (!lost) return null
+  return (
+    <p className="ship-lost" role="status">
+      {lives > 0
+        ? 'Ship lost. The next one is on its way.'
+        : online ? 'Out of ships. You start over from 0 points in a moment.' : 'That was your last ship.'}
+    </p>
   )
 }
 

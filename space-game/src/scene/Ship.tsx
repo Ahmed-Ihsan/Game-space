@@ -136,6 +136,8 @@ export function Ship() {
     group.current.position.copy(ship.position)
     group.current.quaternion.copy(ship.quaternion)
     group.current.rotateZ(ship.bank)
+    // Shot down: the explosion takes its place.
+    group.current.visible = useGameStore.getState().hp > 0
 
     const throttle = MathUtils.clamp(ship.velocity.length() / TOP_SPEED, 0, 1)
     const target = 0.3 + throttle * 1.1

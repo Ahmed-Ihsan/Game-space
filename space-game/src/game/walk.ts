@@ -1,6 +1,9 @@
-import { Vector3, type Quaternion } from 'three'
+import { Euler, Vector3, type Quaternion } from 'three'
 
 const right = new Vector3()
+const view = new Euler(0, 0, 0, 'YXZ')
+/** Just short of straight up, where left and right would swap. */
+const MAX_PITCH = Math.PI / 2 - 0.02
 
 /**
  * Horizontal walking direction for a first-person camera: `forward` and
@@ -25,4 +28,13 @@ export function walkDirection(
 /** Unit vector through the centre of the camera's view. */
 export function lookDirection(cameraQuaternion: Quaternion, target = new Vector3()): Vector3 {
   return target.set(0, 0, -1).applyQuaternion(cameraQuaternion)
+}
+
+/** Turns a first-person view by radians left and up, without ever rolling it. */
+export function turnView(cameraQuaternion: Quaternion, left: number, up: number): void {
+  view.setFromQuaternion(cameraQuaternion)
+  view.y += left
+  view.x = Math.min(MAX_PITCH, Math.max(-MAX_PITCH, view.x + up))
+  view.z = 0
+  cameraQuaternion.setFromEuler(view)
 }

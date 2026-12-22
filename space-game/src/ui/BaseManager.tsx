@@ -8,6 +8,8 @@ import type { Planet } from '../game/planets'
 import { useGameStore } from '../game/store'
 import { PLANET_COLORS } from '../game/systemMap'
 import { isBaseMenuOpen, setBaseMenuOpen, subscribeBaseMenu } from '../hooks/useInput'
+import { takeControl } from '../hooks/usePointerLock'
+import { isTouchDevice } from '../hooks/useTilt'
 import { CloseIcon, StructureIcon } from './icons'
 
 /** Structures land at random spots within this many blocks of the base centre. */
@@ -26,6 +28,7 @@ function BaseScreen() {
   const bases = useGameStore((state) => state.bases)
   const score = useGameStore((state) => state.score)
   const landedOn = useGameStore((state) => state.surfaceMode.planetId)
+  const walking = useGameStore((state) => state.surfaceMode.active) && !isTouchDevice
   const nearest = useGameStore((state) => state.planetGuide.name)
   // Open on the planet the player is on, or else the one they are flying past.
   const [selectedId, setSelectedId] = useState(() => {
@@ -34,13 +37,17 @@ function BaseScreen() {
   })
   const planet = planets.find((p) => p.id === selectedId)
   const base = bases.find((b) => b.planetId === selectedId)
+  const close = () => {
+    setBaseMenuOpen(false)
+    if (walking) takeControl()
+  }
 
   return (
     <div className="bases" role="dialog" aria-label="Bases">
       <header className="bases-header">
         <h2>Bases</h2>
         <p><b>{score}</b> points to spend</p>
-        <button type="button" className="btn-quiet" onClick={() => setBaseMenuOpen(false)}>
+        <button type="button" className="btn-quiet" onClick={close}>
           <CloseIcon /> Close <kbd>B</kbd>
         </button>
       </header>

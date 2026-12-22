@@ -1,132 +1,62 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
-import { Vector3, Quaternion } from 'three'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { audio } from '../audio/AudioEngine'
+import { SHOT_MIN_ENERGY } from '../game/constants'
+import { neutralInput } from '../game/flight'
+import { TICK_RATE, type ServerMessage, type WelcomeMessage } from '../game/net'
 import { useGameStore } from '../game/store'
 import { input } from './useInput'
-import type { Enemy, EnemyKind } from '../game/enemies'
-import type { Projectile } from '../game/weapons'
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
-export interface RemotePlayer {
-  id: number
-  name: string
-  color: string
-  position: [number, number, number]
-  velocity: [number, number, number]
-  hp: number
-  lives: number
-  score: number
-  alive: boolean
-  invuln: number
-}
-
-interface ServerState {
-  players: RemotePlayer[]
-  orbs: { id: number; position: [number, number, number] }[]
-  planets: { id: number; position: [number, number, number]; radius: number; destroyed: boolean; hp: number; maxHp: number }[]
-  enemies: { id: number; position: [number, number, number]; kind?: string; hp?: number; maxHp?: number }[]
-  projectiles: { id: number; position: [number, number, number] }[]
-}
-
 /**
- * Connects to the multiplayer server, sends local input at 20Hz, and applies
- * received state to the store. Returns connection status, remote players, and
- * a join function.
+ * Connects to the multiplayer server, sends local input, and hands what the
+ * server says to the store. `join` puts the player into the server's world.
  */
-export function useMultiplayer(url: string | null) {
-  const [status, setStatus] = useState<ConnectionStatus>(url ? 'connecting' : 'disconnected')
-  const wsRef = useRef<WebSocket | null>(null)
+export function useMultiplayer(url: string) {
+  const [status, setStatus] = useState<ConnectionStatus>('connecting')
+  const socket = useRef<WebSocket | null>(null)
+  const welcome = useRef<WelcomeMessage | null>(null)
 
   const join = useCallback((name: string) => {
-    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return
-    wsRef.current.send(JSON.stringify({ type: 'join', name }))
+    if (!welcome.current || socket.current?.readyState !== WebSocket.OPEN) return
+    socket.current.send(JSON.stringify({ type: 'join', name }))
+    useGameStore.getState().enterOnline(welcome.current.id, welcome.current.seed)
   }, [])
 
   useEffect(() => {
-    if (!url) return
     const ws = new WebSocket(url)
-    wsRef.current = ws
-
-    ws.onopen = () => setStatus('connected')
-
+    socket.current = ws
     ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data) as ServerState & { type: string }
-        if (msg.type !== 'state') return
-
-        const store = useGameStore.getState()
-
-        // Store remote players for rendering and HUD guidance.
-        store.setRemotePlayers(msg.players)
-
-        // Update orb positions from server.
-        for (const remoteOrb of msg.orbs) {
-          const orb = store.orbs.find((o) => o.id === remoteOrb.id)
-          if (orb) orb.position.set(remoteOrb.position[0], remoteOrb.position[1], remoteOrb.position[2])
-        }
-
-        // Update planet HP/destroyed state.
-        for (const remotePlanet of msg.planets) {
-          const planet = store.planets.find((p) => p.id === remotePlanet.id)
-          if (planet) {
-            planet.hp = remotePlanet.hp
-            planet.destroyed = remotePlanet.destroyed
-          }
-        }
-
-        // Replace enemies and projectiles with server state.
-        const newEnemies: Enemy[] = msg.enemies.map((e) => ({
-          id: e.id,
-          kind: (e.kind as EnemyKind) ?? 'fighter',
-          position: new Vector3(e.position[0], e.position[1], e.position[2]),
-          quaternion: new Quaternion(),
-          velocity: new Vector3(),
-          hp: e.hp ?? 1,
-          maxHp: e.maxHp ?? 1,
-        }))
-        store.setEnemies(newEnemies)
-
-        const newProjectiles: Projectile[] = msg.projectiles.map((p) => ({
-          id: p.id,
-          position: new Vector3(p.position[0], p.position[1], p.position[2]),
-          velocity: new Vector3(),
-          life: 1,
-          ownerId: -1,
-        }))
-        store.setProjectiles(newProjectiles)
-      } catch {
-        // Ignore parse errors.
+      const message = JSON.parse(event.data) as ServerMessage
+      if (message.type === 'welcome') {
+        welcome.current = message
+        setStatus('connected')
+      } else {
+        useGameStore.getState().applySnapshot(message)
       }
     }
-
     ws.onerror = () => setStatus('error')
     ws.onclose = () => setStatus('disconnected')
-
     return () => {
+      // A socket nobody waits for any more must not report over the one that replaced it.
+      ws.onmessage = ws.onerror = ws.onclose = null
       ws.close()
-      wsRef.current = null
+      socket.current = null
     }
   }, [url])
 
-  // Send local input to the server at 20Hz.
   useEffect(() => {
     if (status !== 'connected') return
     const interval = setInterval(() => {
-      if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return
-      wsRef.current.send(
-        JSON.stringify({
-          type: 'input',
-          input: {
-            pointer: input.pointer,
-            thrust: input.thrust,
-            brake: input.brake,
-            roll: input.roll,
-            fire: input.fire,
-          },
-        }),
-      )
+      const { online, paused, energy } = useGameStore.getState()
+      if (!online || socket.current?.readyState !== WebSocket.OPEN) return
+      // The world carries on behind the menu, but nobody is at the controls.
+      const { pointer, thrust, brake, roll, fire, boost } = paused ? neutralInput() : input
+      socket.current.send(JSON.stringify({ type: 'input', input: { pointer, thrust, brake, roll, fire, boost } }))
+      if (fire && energy >= SHOT_MIN_ENERGY) audio.playLaser()
       input.fire = false
-    }, 50)
+      input.boost = false
+    }, 1000 / TICK_RATE)
     return () => clearInterval(interval)
   }, [status])
 
