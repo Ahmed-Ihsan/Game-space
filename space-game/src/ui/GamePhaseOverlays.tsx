@@ -29,6 +29,7 @@ export function GameOverOverlay() {
   const gamePhase = useGameStore((state) => state.gamePhase)
   const score = useGameStore((state) => state.score)
   const restartGame = useGameStore((state) => state.restartGame)
+  const roundStats = useGameStore((state) => state.roundStats)
   const recorded = useRef(false)
 
   useEffect(() => {
@@ -41,9 +42,9 @@ export function GameOverOverlay() {
 
     // Record stats and add to leaderboard.
     const stats = loadStats()
-    recordGame(stats, { won: false, kills: 0, deaths: 1, score, maxCombo: 0 })
-    addToLeaderboard({ name: 'Pilot', score, kills: 0, date: Date.now() })
-  }, [gamePhase, score])
+    recordGame(stats, { won: false, ...roundStats, score })
+    addToLeaderboard({ name: 'Pilot', score, kills: roundStats.kills, date: Date.now() })
+  }, [gamePhase, score, roundStats])
 
   if (gamePhase !== 'gameover') return null
 
@@ -51,7 +52,7 @@ export function GameOverOverlay() {
     <div className="mobile-overlay">
       <div className="lobby-card game-over-card">
         <h2>Game Over</h2>
-        <div className="game-over-score">Score: {score}</div>
+        <div className="game-over-score">{score}</div>
         <button
           type="button"
           className="mobile-start"

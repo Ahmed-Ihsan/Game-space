@@ -28,6 +28,7 @@ import {
   type BlockType,
 } from '../game/voxelWorld'
 import { useGameStore } from '../game/store'
+import { lookDirection, walkDirection } from '../game/walk'
 import {
   PLAYER_HEIGHT,
   PLAYER_WIDTH,
@@ -51,7 +52,6 @@ import {
   STAR_COUNT,
   STAR_RADIUS,
   STAR_SIZE,
-  cameraForwardRay,
   collides,
 } from './surfaceHelpers'
 
@@ -154,8 +154,8 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
     const onKeyDown = (e: KeyboardEvent) => {
       keys.current[e.code] = true
       if (e.code === 'KeyL') {
-        // Launch back to space.
-        exitSurface()
+        // Launch back to space. Ignore auto-repeat from the press that landed.
+        if (!e.repeat) exitSurface()
       } else if (e.code.startsWith('Digit')) {
         // Keys 1-9 select a hotbar slot.
         const n = parseInt(e.code.slice(5), 10)
@@ -200,7 +200,7 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
     const onMouseDown = (e: MouseEvent) => {
       if (!controls.current?.isLocked) return
       // Raycast from camera centre.
-      const ray = cameraForwardRay(camera)
+      const ray = lookDirection(camera.quaternion)
       const hit = raycastVoxel(blocks, camera.position, ray, REACH)
       if (!hit) return
 
@@ -281,7 +281,7 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
     }
 
     // --- Block targeting highlight ---
-    const aimRay = cameraForwardRay(camera)
+    const aimRay = lookDirection(camera.quaternion)
     const hit = raycastVoxel(blocks, camera.position, aimRay, REACH)
     if (hit) {
       if (highlightRef.current) {
@@ -315,15 +315,7 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
       if (crouch) speed *= CROUCH_MULTIPLIER
     }
 
-    const yaw = camera.rotation.y
-    const cos = Math.cos(yaw)
-    const sin = Math.sin(yaw)
-    direction.current.set(
-      strafe * cos - forward * sin,
-      0,
-      strafe * sin + forward * cos,
-    )
-    if (direction.current.lengthSq() > 0) direction.current.normalize()
+    walkDirection(camera.quaternion, forward, strafe, direction.current)
 
     // Apply horizontal movement.
     velocity.current.x = direction.current.x * speed

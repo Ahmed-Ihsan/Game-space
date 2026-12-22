@@ -11,7 +11,7 @@
   position: absolute;
   top: 20px;
   left: 20px;
-  right: 20px;
+  right: 64px; /* clear of the audio and settings buttons */
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -199,7 +199,7 @@
 
 .surface-hotbar-label {
   position: absolute;
-  bottom: 54px;
+  bottom: 94px; /* above the hotbar */
   left: 50%;
   transform: translateX(-50%);
   font: 600 13px var(--mono);
@@ -223,8 +223,8 @@
 
 .surface-time-indicator {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: 76px; /* below the launch button */
+  right: 64px;
   display: flex;
   align-items: center;
   gap: 8px;

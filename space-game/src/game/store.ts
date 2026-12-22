@@ -5,7 +5,7 @@ import { createRng } from './rng'
 import { ship } from './shipState'
 import { ENERGY_MAX } from './constants'
 import type { Projectile } from './weapons'
-import type { Enemy } from './enemies'
+import type { Enemy, EnemyKind } from './enemies'
 import { PLAYER_LIVES, PLAYER_MAX_HP } from './player'
 import type { RemotePlayer } from '../hooks/useMultiplayer'
 import type { PowerUp } from './powerups'
@@ -16,7 +16,7 @@ import { createAsteroids } from './asteroids'
 import { createBlackHoles, BLACKHOLE_COUNT } from './blackholes'
 import { type PlanetBase, createBase, buildStructure, upgradeStructure, removeStructure, type StructureType, getStructureCost, canBuild, STRUCTURE_DEFS } from './base'
 import { type CrewMember, INITIAL_CREW } from './shipInterior'
-import { guideEqual, playerGuideEqual, planetGuideEqual, getGameStartState, KILL_FEED_LIMIT, ROUND_TIME } from './storeHelpers'
+import { guideEqual, playerGuideEqual, planetGuideEqual, getGameStartState, enemyKillEntry, KILL_FEED_LIMIT, ROUND_TIME, type RoundStats } from './storeHelpers'
 
 const rng = createRng(Date.now() >>> 0)
 const planets = createPlanets(rng)
@@ -166,12 +166,16 @@ interface GameState {
   setRemotePlayers: (players: RemotePlayer[]) => void
   setAsteroids: (asteroids: Asteroid[]) => void
   addScore: (amount: number) => void
-  addKillFeed: (entry: KillFeedEntry) => void
+  /** Kills, deaths and best combo of the current round. */
+  roundStats: RoundStats
+  /** Record enemies the player shot down: combo, stats and kill feed. */
+  registerKills: (kinds: readonly EnemyKind[]) => void
+  /** Record a lost life: resets the combo. */
+  registerDeath: () => void
   setRoundTime: (time: number) => void
   setDamageDirection: (dir: number | null) => void
   triggerHitMarker: () => void
   triggerDamage: (direction: number) => void
-  setCombo: (combo: number) => void
 }
 
 export interface KillFeedEntry {
@@ -183,8 +187,6 @@ export interface KillFeedEntry {
   weapon: string
   time: number
 }
-
-let killFeedId = 1
 
 export const useGameStore = create<GameState>((set, get) => ({
   score: 0,
@@ -201,6 +203,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   hitMarkerTime: 0,
   damageTime: 0,
   combo: 0,
+  roundStats: { kills: 0, deaths: 0, maxCombo: 0 },
   viewMode: 'chase',
   toggleViewMode: () => set((state) => ({ viewMode: state.viewMode === 'chase' ? 'cockpit' : 'chase' })),
   gamePhase: 'menu',
@@ -278,11 +281,26 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (amount === 0) return
     set((state) => ({ score: state.score + amount }))
   },
-  addKillFeed: (entry) => {
-    set((state) => ({
-      killFeed: [...state.killFeed, { ...entry, id: killFeedId++ }].slice(-KILL_FEED_LIMIT),
-    }))
+  registerKills: (kinds) => {
+    if (kinds.length === 0) return
+    set((state) => {
+      const combo = state.combo + kinds.length
+      return {
+        combo,
+        roundStats: {
+          ...state.roundStats,
+          kills: state.roundStats.kills + kinds.length,
+          maxCombo: Math.max(state.roundStats.maxCombo, combo),
+        },
+        killFeed: [...state.killFeed, ...kinds.map(enemyKillEntry)].slice(-KILL_FEED_LIMIT),
+      }
+    })
   },
+  registerDeath: () =>
+    set((state) => ({
+      combo: 0,
+      roundStats: { ...state.roundStats, deaths: state.roundStats.deaths + 1 },
+    })),
   setRoundTime: (time) => {
     const rounded = Math.max(0, Math.round(time))
     if (rounded !== get().roundTime) set({ roundTime: rounded })
@@ -290,7 +308,6 @@ export const useGameStore = create<GameState>((set, get) => ({
   setDamageDirection: (dir) => set({ damageDirection: dir }),
   triggerHitMarker: () => set({ hitMarkerTime: Date.now() }),
   triggerDamage: (direction) => set({ damageDirection: direction, damageTime: Date.now() }),
-  setCombo: (combo) => set({ combo }),
   enterSurface: (planetId, planetName, planetKind) =>
     set({ surfaceMode: { active: true, planetId, planetName, planetKind } }),
   exitSurface: () =>

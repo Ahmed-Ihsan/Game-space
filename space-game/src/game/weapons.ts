@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Line3, Vector3 } from 'three'
 
 /** Damage dealt by a single projectile impact. */
 export const SHOT_DAMAGE = 25
@@ -12,6 +12,8 @@ export const MAX_PROJECTILES = 30
 export interface Projectile {
   id: number
   position: Vector3
+  /** Where it was before the last step, so fast shots cannot skip over a target. */
+  previous?: Vector3
   /** Normalised travel direction. */
   velocity: Vector3
   /** Seconds remaining before despawn. */
@@ -21,6 +23,9 @@ export interface Projectile {
 }
 
 let nextId = 1
+
+const path = new Line3()
+const closest = new Vector3()
 
 /**
  * Spawns a projectile from `origin` travelling along `direction` (normalised
@@ -60,6 +65,7 @@ export function stepProjectiles(
       expired.push(p.id)
       continue
     }
+    p.previous = (p.previous ?? new Vector3()).copy(p.position)
     p.position.addScaledVector(p.velocity, dt)
   }
   return expired
@@ -76,8 +82,9 @@ export function removeProjectiles(projectiles: Projectile[], ids: readonly numbe
 }
 
 /**
- * Finds projectiles within `radius` of `target`. Returns their ids. Used for
- * hit detection against orbs, enemies, and planets.
+ * Finds projectiles whose path during the last step came within `radius` of
+ * `target`. Returns their ids. Used for hit detection against orbs, enemies,
+ * and planets.
  */
 export function projectileHits(
   projectiles: readonly Projectile[],
@@ -87,7 +94,9 @@ export function projectileHits(
   const hits: number[] = []
   const rSq = radius * radius
   for (const p of projectiles) {
-    if (p.position.distanceToSquared(target) <= rSq) hits.push(p.id)
+    path.set(p.previous ?? p.position, p.position)
+    path.closestPointToPoint(target, true, closest)
+    if (closest.distanceToSquared(target) <= rSq) hits.push(p.id)
   }
   return hits
 }

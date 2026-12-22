@@ -22,7 +22,7 @@ import {
   SPAWN_INTERVAL,
   stepEnemies,
 } from '../game/enemies'
-import { PLAYER_MAX_HP, PLAYER_LIVES, RESPAWN_INVULN } from '../game/player'
+import { PLAYER_MAX_HP, PLAYER_LIVES, RESPAWN_INVULN, HIT_INVULN, takeHit } from '../game/player'
 import { useInput } from '../hooks/useInput'
 import { audio } from '../audio/AudioEngine'
 import { computeGuidance } from './guidanceCompute'
@@ -43,7 +43,7 @@ import {
   PLANET_DESTROY_SCORE,
   SHIP_COLLISION_RADIUS,
 } from './gameLoopHelpers'
-import { ROUND_TIME } from '../game/storeHelpers'
+import { resetRoundClock, tickRoundClock } from '../game/round'
 
 const muzzle = new Vector3()
 const forward = new Vector3()
@@ -74,6 +74,25 @@ function resetGameLoopState() {
   ship.velocity.set(0, 0, 0)
   ship.quaternion.identity()
   ship.bank = 0
+  resetRoundClock()
+}
+
+/** Costs a life and starts the respawn timer. */
+function killPlayer() {
+  const death = createDeathState()
+  alive = death.alive
+  hp = death.hp
+  lives += death.livesDelta
+  respawnTimer = death.respawnTimer
+  useGameStore.getState().registerDeath()
+}
+
+/** Applies one hit, which also starts the short protection after a hit. */
+function hurtPlayer(damage: number) {
+  const hit = takeHit({ hp, invuln }, damage)
+  hp = hit.hp
+  invuln = hit.invuln
+  if (hp === 0) killPlayer()
 }
 
 /**
@@ -104,7 +123,7 @@ export function GameLoop() {
   const addScore = useGameStore((state) => state.addScore)
   const triggerDamage = useGameStore((state) => state.triggerDamage)
   const triggerHitMarker = useGameStore((state) => state.triggerHitMarker)
-  const setCombo = useGameStore((state) => state.setCombo)
+  const registerKills = useGameStore((state) => state.registerKills)
   const enterSurface = useGameStore((state) => state.enterSurface)
   const toggleViewMode = useGameStore((state) => state.toggleViewMode)
   const setRoundTime = useGameStore((state) => state.setRoundTime)
@@ -115,11 +134,15 @@ export function GameLoop() {
   const updateObjectiveProgress = useGameStore((state) => state.updateObjectiveProgress)
   const setObjective = useGameStore((state) => state.setObjective)
   const prevPhase = useRef('menu')
-  const roundTime = useRef(ROUND_TIME)
   const sinceHudUpdate = useRef(0)
   const spawnTimer = useRef(0)
 
   useFrame(({ camera }, delta) => {
+    // Landing is a one-frame request: pressing L far from a planet must not
+    // land the ship at the next one it passes.
+    const landRequested = input.land
+    input.land = false
+
     // Toggle cockpit/chase view (V key) — works regardless of alive state.
     if (input.toggleView) {
       input.toggleView = false
@@ -131,7 +154,6 @@ export function GameLoop() {
       if (gamePhase === 'countdown') {
         // New game starting — reset all state.
         resetGameLoopState()
-        roundTime.current = ROUND_TIME
       }
       prevPhase.current = gamePhase
     }
@@ -151,6 +173,13 @@ export function GameLoop() {
     // Pause the simulation while the player is inside the ship interior.
     const { shipInteriorMode } = useGameStore.getState()
     if (shipInteriorMode.active) return
+
+    const timeLeft = tickRoundClock(delta)
+    if (timeLeft === 0) {
+      setRoundTime(0)
+      endGame()
+      return
+    }
 
     // Crew bonuses — applied as multipliers to flight and combat stats.
     const crewBonuses = getCrewBonuses(useGameStore.getState().crew)
@@ -194,8 +223,7 @@ export function GameLoop() {
         }
       }
       // Land on planet: press L to enter surface mode.
-      if (input.land) {
-        input.land = false
+      if (landRequested) {
         enterSurface(dockingPlanet.id, planetName(dockingPlanet.seed, dockingPlanet.kind), dockingPlanet.kind)
       }
     }
@@ -206,17 +234,9 @@ export function GameLoop() {
       if (collisionDmg > 0 && invuln <= 0) {
         const shieldActive = activePowerUp === 'shield'
         if (!shieldActive) {
-          hp = Math.max(0, hp - collisionDmg)
+          hurtPlayer(collisionDmg)
           audio.playDamage()
           triggerDamage(0)
-          if (hp === 0) {
-            const death = createDeathState()
-            alive = death.alive
-            hp = death.hp
-            lives += death.livesDelta
-            respawnTimer = death.respawnTimer
-            setCombo(0)
-          }
         }
       }
     }
@@ -294,6 +314,7 @@ export function GameLoop() {
 
     // Check projectile hits against enemies.
     let enemyKillScore = 0
+    const killedKinds: EnemyKind[] = []
     const enemyHits = checkProjectileHits(
       projectiles, enemies,
       (enemy) => enemy.position,
@@ -302,6 +323,7 @@ export function GameLoop() {
         enemy.hp -= SHOT_DAMAGE * crewBonuses.weaponDamage * hitCount
         if (enemy.hp <= 0) {
           enemyKillScore += ENEMY_STATS[enemy.kind].score
+          killedKinds.push(enemy.kind)
           return true
         }
         return false
@@ -313,8 +335,7 @@ export function GameLoop() {
       addScore(Math.round(enemyKillScore * crewBonuses.scoreGain))
       triggerHitMarker()
       enemiesKilled += enemyHits.killedIds.length
-      const combo = useGameStore.getState().combo + enemyHits.killedIds.length
-      setCombo(combo)
+      registerKills(killedKinds)
       audio.playExplosion()
       audio.playKill()
     }
@@ -348,9 +369,11 @@ export function GameLoop() {
         }
         const shieldActive = activePowerUp === 'shield'
         if (!shieldActive) {
-          hp = Math.max(0, hp - contactDamage)
+          hurtPlayer(contactDamage)
           audio.playDamage()
         } else {
+          // The shield saves the hull, but still absorbs one hit at a time.
+          invuln = HIT_INVULN
           audio.playShieldHit()
         }
         energy = Math.max(0, energy - contactDamage)
@@ -360,14 +383,6 @@ export function GameLoop() {
           triggerDamage(damageDirection(enemy.position, ship.position))
         } else {
           triggerDamage(0)
-        }
-        if (hp === 0) {
-          const death = createDeathState()
-          alive = death.alive
-          hp = death.hp
-          lives += death.livesDelta
-          respawnTimer = death.respawnTimer
-          setCombo(0)
         }
       }
     }
@@ -399,16 +414,8 @@ export function GameLoop() {
     if (alive) {
       const hitAsteroids = asteroidShipCollisions(asteroids, ship.position, SHIP_COLLISION_RADIUS)
       if (hitAsteroids.length > 0 && invuln <= 0) {
-        hp = Math.max(0, hp - ASTEROID_DAMAGE * hitAsteroids.length)
+        hurtPlayer(ASTEROID_DAMAGE * hitAsteroids.length)
         triggerDamage(0)
-        if (hp === 0) {
-          const death = createDeathState()
-          alive = death.alive
-          hp = death.hp
-          lives += death.livesDelta
-          respawnTimer = death.respawnTimer
-          setCombo(0)
-        }
       }
     }
 
@@ -417,12 +424,7 @@ export function GameLoop() {
       const bhGravity = blackHoleGravity(blackHoles, ship.position)
       ship.velocity.addScaledVector(bhGravity, delta * BLACKHOLE_GRAVITY_SCALE)
       if (blackHoleCollision(blackHoles, ship.position)) {
-        const death = createDeathState()
-        hp = death.hp
-        alive = death.alive
-        lives += death.livesDelta
-        respawnTimer = death.respawnTimer
-        setCombo(0)
+        killPlayer()
       }
     }
 
@@ -518,12 +520,11 @@ export function GameLoop() {
 
     setSpeed(ship.velocity.length())
     setEnergy(energy)
-    setHp(hp, lives)
+    // Impact damage is fractional; round up so 0 HP only ever means dead.
+    setHp(Math.ceil(hp), lives)
     setAsteroids(asteroids)
 
-    // Round timer countdown.
-    roundTime.current = Math.max(0, roundTime.current - delta)
-    setRoundTime(roundTime.current)
+    setRoundTime(timeLeft)
 
     // Guidance computation extracted to guidanceCompute.ts.
     const { orb, player, planet } = computeGuidance(camera, ship.position, orbs, planets, remotePlayers)

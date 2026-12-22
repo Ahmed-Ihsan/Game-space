@@ -7,7 +7,9 @@ import {
   PLAYER_LIVES,
   PLAYER_MAX_HP,
   respawnPlayer,
+  HIT_INVULN,
   RESPAWN_INVULN,
+  takeHit,
   tickPlayer,
 } from './player'
 
@@ -124,5 +126,30 @@ describe('constants', () => {
     expect(PLAYER_MAX_HP).toBe(100)
     expect(PLAYER_LIVES).toBe(3)
     expect(PLAYER_KILL_SCORE).toBe(10)
+  })
+})
+
+describe('takeHit', () => {
+  it('takes damage and grants a moment of protection', () => {
+    expect(takeHit({ hp: 100, invuln: 0 }, 15)).toEqual({ hp: 85, invuln: HIT_INVULN })
+  })
+
+  it('ignores damage while protected', () => {
+    expect(takeHit({ hp: 85, invuln: 0.5 }, 15)).toEqual({ hp: 85, invuln: 0.5 })
+  })
+
+  it('never goes below zero', () => {
+    expect(takeHit({ hp: 10, invuln: 0 }, 25).hp).toBe(0)
+  })
+
+  it('survives a second of continuous contact at any frame rate', () => {
+    for (const fps of [18, 60, 144]) {
+      let state = { hp: 100, invuln: 0 }
+      for (let i = 0; i < fps; i += 1) {
+        state = takeHit(state, 25)
+        state.invuln = Math.max(0, state.invuln - 1 / fps)
+      }
+      expect(state.hp).toBeGreaterThanOrEqual(50)
+    }
   })
 })

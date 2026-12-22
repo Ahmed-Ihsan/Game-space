@@ -39,6 +39,7 @@ import {
   damagePlayer,
   respawnPlayer,
   tickPlayer,
+  HIT_INVULN,
   PLAYER_KILL_SCORE,
   type PlayerState,
 } from '../src/game/player'
@@ -252,7 +253,9 @@ function tick() {
     if (!client.player.alive) continue
     const contacted = enemiesHitShip(enemies, client.player.position)
     if (contacted.length > 0 && client.player.invuln <= 0) {
-      damagePlayer(client.player, ENEMY_CONTACT_DAMAGE * contacted.length)
+      const died = damagePlayer(client.player, ENEMY_CONTACT_DAMAGE * contacted.length)
+      // While dead, invuln doubles as the respawn timer, so leave it alone.
+      if (!died) client.player.invuln = HIT_INVULN
       client.energy = Math.max(0, client.energy - ENEMY_CONTACT_DAMAGE * contacted.length)
     }
   }

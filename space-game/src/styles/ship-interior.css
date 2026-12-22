@@ -44,7 +44,7 @@
 /* Crew summary — active bonuses */
 .interior-crew-summary {
   position: absolute;
-  top: 80px;
+  top: 108px; /* below the title bar, even when it wraps */
   left: 20px;
   display: flex;
   flex-direction: column;

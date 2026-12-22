@@ -5,7 +5,9 @@
  * and simple setters. Business logic lives in domain modules (base.ts, etc.).
  */
 
-import type { Guide } from './store'
+import type { Guide, KillFeedEntry } from './store'
+import type { Enemy, EnemyKind } from './enemies'
+import type { Projectile } from './weapons'
 
 /**
  * Game phase constants — used by startGame/restartGame.
@@ -15,6 +17,28 @@ export const COUNTDOWN_TIME = 3
 export const OBJECTIVE_TARGET = 10
 export const OBJECTIVE_TEXT = 'Collect 10 orbs'
 export const KILL_FEED_LIMIT = 6
+
+/** What happened this round, recorded to the career stats when it ends. */
+export interface RoundStats {
+  kills: number
+  deaths: number
+  maxCombo: number
+}
+
+let killFeedId = 1
+
+/** Kill feed line for an enemy the player shot down. */
+export function enemyKillEntry(kind: EnemyKind): KillFeedEntry {
+  return {
+    id: killFeedId++,
+    killer: 'You',
+    victim: kind[0].toUpperCase() + kind.slice(1),
+    killerColor: '#67e8f9',
+    victimColor: '#f87171',
+    weapon: 'laser',
+    time: Date.now(),
+  }
+}
 
 /**
  * Compare two guide objects for shallow equality. Used by all three guide
@@ -66,6 +90,10 @@ export function getGameStartState() {
     score: 0,
     combo: 0,
     roundTime: ROUND_TIME,
+    roundStats: { kills: 0, deaths: 0, maxCombo: 0 } as RoundStats,
+    killFeed: [] as KillFeedEntry[],
+    enemies: [] as Enemy[],
+    projectiles: [] as Projectile[],
     objective: { text: OBJECTIVE_TEXT, progress: 0, target: OBJECTIVE_TARGET },
   }
 }

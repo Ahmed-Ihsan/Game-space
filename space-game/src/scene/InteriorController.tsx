@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { PointerLockControls } from '@react-three/drei'
 import { Vector3 } from 'three'
 import { useGameStore } from '../game/store'
+import { walkDirection } from '../game/walk'
 import { ROOMS, CORRIDOR, INTERIOR_SPAWN, INTERACT_RANGE, type CrewMember } from '../game/shipInterior'
 
 const PLAYER_HEIGHT = 1.7
@@ -86,15 +87,7 @@ export function InteriorController({ crew }: { crew: CrewMember[] }) {
 
       const speed = sprint ? SPRINT_SPEED : MOVE_SPEED
 
-      const yaw = camera.rotation.y
-      const cos = Math.cos(yaw)
-      const sin = Math.sin(yaw)
-      const dir = new Vector3(
-        strafe * cos - fwd * sin,
-        0,
-        strafe * sin + fwd * cos,
-      )
-      if (dir.lengthSq() > 0) dir.normalize()
+      const dir = walkDirection(camera.quaternion, fwd, strafe)
 
       velocity.current.x = dir.x * speed
       velocity.current.z = dir.z * speed

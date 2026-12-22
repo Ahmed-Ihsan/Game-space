@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { neutralInput, type FlightInput } from '../game/flight'
+import { isLandingPress } from '../game/landing'
 import { normalizePointer } from '../game/pointer'
 import { loadSettings, liveSettings } from '../game/settings'
 import { useGameStore } from '../game/store'
@@ -99,7 +100,14 @@ export function useInput(): FlightInput {
       // Fire is a one-shot: set true on keydown, the game loop clears it after consuming.
       if (anyHeld(FIRE_KEYS)) input.fire = true
       if (anyHeld(BOOST_KEYS)) input.boost = true
-      if (anyHeld(LAND_KEYS)) input.land = true
+      if (LAND_KEYS.has(event.code)) {
+        const { surfaceMode, shipInteriorMode } = useGameStore.getState()
+        input.land = isLandingPress({
+          repeat: event.repeat,
+          onSurface: surfaceMode.active,
+          inInterior: shipInteriorMode.active,
+        })
+      }
       if (anyHeld(VIEW_KEYS)) input.toggleView = true
       // Map toggle: M or Tab. One-shot on keydown.
       if (MAP_KEYS.has(event.code)) setMapOpen(!mapOpen)

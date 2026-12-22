@@ -18,7 +18,7 @@ export function Lobby({ children }: { children: ReactNode }) {
   const [gameMode, setGameMode] = useState<GameMode>('deathmatch')
   // gameMode is stored for future server-side mode configuration.
   void gameMode
-  const { status, join } = useMultiplayer(url)
+  const { status, join } = useMultiplayer(url === 'solo' ? null : url)
   const players = useGameStore((state) => state.remotePlayers)
   const startGame = useGameStore((state) => state.startGame)
   // A game is live once the countdown begins. The lobby menu must never drop

@@ -15,6 +15,8 @@ export const ENEMY_SCORE_VALUE = 5
 export const PLANET_SCORE_VALUE = 20
 /** Invulnerability time after respawn, in seconds. */
 export const RESPAWN_INVULN = 3
+/** Protection after taking a hit, so touching an enemy is one hit and not one per frame. */
+export const HIT_INVULN = 1
 
 export interface PlayerState {
   id: number
@@ -74,6 +76,18 @@ export function damagePlayer(player: PlayerState, damage: number): boolean {
     return true
   }
   return false
+}
+
+/**
+ * Applies one hit to the solo player's hull. No effect while protected;
+ * otherwise the hit starts a new HIT_INVULN window.
+ */
+export function takeHit(
+  state: { hp: number; invuln: number },
+  damage: number,
+): { hp: number; invuln: number } {
+  if (state.invuln > 0) return state
+  return { hp: Math.max(0, state.hp - damage), invuln: HIT_INVULN }
 }
 
 /**

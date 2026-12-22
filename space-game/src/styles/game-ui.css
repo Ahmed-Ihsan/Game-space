@@ -3,8 +3,8 @@
 /* Kill feed */
 .kill-feed {
   position: fixed;
-  top: 200px;
-  right: 20px;
+  top: 210px;
+  left: 20px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -14,8 +14,13 @@
 
 .kill-feed-row {
   font: 13px var(--mono);
-  text-align: right;
   text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+  animation: kill-feed-fade 5s ease-in forwards;
+}
+
+@keyframes kill-feed-fade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .kill-feed-weapon {

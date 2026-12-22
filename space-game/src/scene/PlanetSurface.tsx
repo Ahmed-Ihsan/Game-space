@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { Sky } from '@react-three/drei'
 import { useGameStore } from '../game/store'
-import { generateWorld, findSpawnHeight } from '../game/voxelWorld'
+import { findSpawnHeight } from '../game/voxelWorld'
+import { getPlanetWorld } from '../game/worldCache'
 import { planetName } from '../game/planetNames'
 import { VoxelTerrain } from './VoxelTerrain'
 import { SurfaceController } from './SurfaceController'
@@ -23,7 +24,7 @@ export function PlanetSurface() {
     if (!surfaceMode.active) return { blocks: null, kind: 'rocky' as PlanetKind }
     const planet = planets.find((p) => p.id === surfaceMode.planetId)
     if (!planet) return { blocks: null, kind: 'rocky' as PlanetKind }
-    const world = generateWorld(planet.seed, planet.kind)
+    const world = getPlanetWorld(planet)
     void planetName(planet.seed, planet.kind) // name used by store
     return {
       blocks: world,

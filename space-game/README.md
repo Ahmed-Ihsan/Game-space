@@ -150,7 +150,7 @@ space-game/
 ## Verifying
 
 ```bash
-npm test        # 328 unit tests over the simulation core
+npm test        # 374 unit tests over the simulation core
 npm run lint    # eslint
 npm run build   # tsc -b && vite build
 ```

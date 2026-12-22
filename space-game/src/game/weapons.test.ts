@@ -114,3 +114,25 @@ describe('constants', () => {
     expect(SHOT_DAMAGE).toBe(25)
   })
 })
+
+describe('fast projectiles', () => {
+  it.each([10, 18, 30, 60])('never jumps over a small target at %i fps', (fps) => {
+    for (let distance = 60; distance < 160; distance += 0.7) {
+      const shots = [createProjectile(new Vector3(0, 0, -3), new Vector3(0, 0, -1), [])!]
+      const target = new Vector3(0, 0, -distance)
+      let hit = false
+      for (let t = 0; t < 1 && !hit; t += 1 / fps) {
+        stepProjectiles(shots, 1 / fps)
+        hit = projectileHits(shots, target, 1.8).length > 0
+      }
+      expect(hit, `target at ${distance}`).toBe(true)
+    }
+  })
+
+  it('does not hit something beside or behind the path it just flew', () => {
+    const shots = [createProjectile(new Vector3(), new Vector3(0, 0, -1), [])!]
+    stepProjectiles(shots, 0.1)
+    expect(projectileHits(shots, new Vector3(5, 0, -10), 2)).toEqual([])
+    expect(projectileHits(shots, new Vector3(0, 0, 5), 2)).toEqual([])
+  })
+})

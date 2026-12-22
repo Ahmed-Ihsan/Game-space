@@ -1,9 +1,9 @@
 import { useGameStore } from '../game/store'
 
 /**
- * Kill feed: scrolling list of recent kills, top-right below the minimap.
- * Each entry shows "Killer → Victim" with colours. Entries are kept for 5s
- * by the store (slice(-6)); CSS handles the fade.
+ * Kill feed: the last few kills, on the left below the hull panel.
+ * Each entry shows "Killer weapon Victim" with colours. The store keeps the
+ * latest few; CSS fades each one out.
  */
 export function KillFeed() {
   const killFeed = useGameStore((state) => state.killFeed)
@@ -24,7 +24,7 @@ export function KillFeed() {
 
 /**
  * Round timer: countdown in the top-centre of the screen.
- * Turns red in the last 30 seconds. Shows "SUDDEN DEATH" at 0.
+ * Turns red in the last 30 seconds. Shows "TIME UP" at 0, which ends the round.
  */
 export function RoundTimer() {
   const roundTime = useGameStore((state) => state.roundTime)
@@ -35,7 +35,7 @@ export function RoundTimer() {
 
   return (
     <div className={`round-timer ${urgent ? 'urgent' : ''} ${over ? 'over' : ''}`}>
-      {over ? 'SUDDEN DEATH' : `${minutes}:${seconds.toString().padStart(2, '0')}`}
+      {over ? 'TIME UP' : `${minutes}:${seconds.toString().padStart(2, '0')}`}
     </div>
   )
 }
