@@ -50,9 +50,18 @@ npm run server  # WebSocket server on port 3001
 ### World Generation
 - 4 planet biomes: rocky, ice, lava, gas
 - 128x128x64 voxel world (4x larger than original)
-- Flatter terrain with wide plains for building
-- Procedural trees, ice crystals, igloos, lava vents, glowstone deposits
-- Central island spawn point for gas worlds
+- Every world is built around a landmark you see on landing: a stone arch over a
+  lagoon (rocky), the skeleton of a frozen leviathan (ice), a volcano of basalt
+  columns with lava falls (lava), hanging islands over a sea of clouds (gas)
+- Two looks per biome, chosen by the planet's seed, each with its own day, dusk,
+  and night
+- The sky shows the planet's own moons and rings, and its nearest neighbour
+
+### Slower Devices
+- Light is baked into the terrain, so there are no shadow maps or lamps to draw
+- Worlds are built in the background while you fly towards them
+- Detail drops by itself when frames are slow; "Planet detail" in the settings
+  fixes it at high or low
 
 ### Base Building
 - Claim a planet as your base

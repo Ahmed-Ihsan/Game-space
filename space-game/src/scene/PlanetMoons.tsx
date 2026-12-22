@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Group, Mesh } from 'three'
 import { useGameStore } from '../game/store'
+import { moonCount } from '../game/planets'
 import { createRng } from '../game/rng'
 
 /**
@@ -46,10 +47,7 @@ export function PlanetMoons() {
   const data = useMemo<PlanetMoons[]>(
     () =>
       planets.map((p) => {
-        // Base count from the seed: 0, 1, or 2. Gas/ice giants get a bonus
-        // moon so they are more likely to host a system, capping at 3.
-        let count = p.seed % 3
-        if (p.kind === 'gas' || p.kind === 'ice') count = Math.min(3, count + 1)
+        const count = moonCount(p)
 
         const rng = createRng(p.seed ^ 0x6d6f6f6e)
         const moons: MoonParams[] = []

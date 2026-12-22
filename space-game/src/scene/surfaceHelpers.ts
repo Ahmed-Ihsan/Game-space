@@ -18,20 +18,6 @@ export const REACH = 5
 export const DAY_CYCLE = 120 // seconds for a full day/night cycle
 
 /**
- * Day/night cycle constants.
- */
-export const SUN_RADIUS = 100
-export const SUN_Z = 50
-export const SUN_INTENSITY = 1.2
-export const MOON_INTENSITY = 0.3
-export const AMBIENT_BASE = 0.15
-export const AMBIENT_DAY_SCALE = 0.55
-export const STAR_OPACITY = 0.9
-export const STAR_COUNT = 800
-export const STAR_RADIUS = 220
-export const STAR_SIZE = 0.9
-
-/**
  * Movement constants.
  */
 export const SPRINT_MULTIPLIER = 1.5

@@ -1,114 +1,88 @@
-import { useMemo } from 'react'
-import { Sky } from '@react-three/drei'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import type { PerspectiveCamera } from 'three'
+import { DETAILS, DetailGovernor } from '../game/detail'
+import type { Planet } from '../game/planets'
+import { liveSettings } from '../game/settings'
 import { useGameStore } from '../game/store'
-import { findSpawnHeight } from '../game/voxelWorld'
-import { getPlanetWorld } from '../game/worldCache'
-import { planetName } from '../game/planetNames'
-import { VoxelTerrain } from './VoxelTerrain'
-import { SurfaceController } from './SurfaceController'
+import { CHUNK_SIZE } from '../game/voxelTypes'
+import { getFarLand, getPlanetWorld } from '../game/worldCache'
+import { blockColor, planetLook } from '../game/worlds/looks'
+import { surfaceDetail } from '../hooks/surfaceDetail'
 import { BaseStructures } from './BaseStructures'
-import type { PlanetKind } from '../game/planets'
+import { SurfaceController } from './SurfaceController'
+import { Atmosphere, surfaceClock } from './surface/atmosphere'
+import { CloudSea, Drifters, Motes, Tufts } from './surface/Life'
+import { SurfaceSky } from './surface/SurfaceSky'
+import { FarLand, Terrain } from './surface/Terrain'
+import { terrainMaterial, waterMaterial } from './surface/terrainMaterial'
 
-/**
- * Planet surface mode: a Minecraft-style 3D voxel world.
- * Shown when the player lands on a planet.
- */
+/** Seconds for the haze to lift after touching down. */
+const ARRIVAL = 2.2
+
+/** On foot on a planet: a world of blocks to walk, dig and build on. */
 export function PlanetSurface() {
   const surfaceMode = useGameStore((state) => state.surfaceMode)
   const planets = useGameStore((state) => state.planets)
-  const surfaceVersion = useGameStore((state) => state.surfaceVersion)
-  const dayTime = useGameStore((state) => state.surfaceDayTime)
+  const planet = surfaceMode.active ? planets.find((p) => p.id === surfaceMode.planetId) : undefined
+  return planet ? <Ground key={planet.id} planet={planet} planets={planets} /> : null
+}
 
-  // Find the planet we landed on and generate its voxel world.
-  const { blocks, kind } = useMemo(() => {
-    if (!surfaceMode.active) return { blocks: null, kind: 'rocky' as PlanetKind }
-    const planet = planets.find((p) => p.id === surfaceMode.planetId)
-    if (!planet) return { blocks: null, kind: 'rocky' as PlanetKind }
-    const world = getPlanetWorld(planet)
-    void planetName(planet.seed, planet.kind) // name used by store
-    return {
-      blocks: world,
-      kind: planet.kind,
-    }
-  }, [surfaceMode, planets])
+function Ground({ planet, planets }: { planet: Planet; planets: readonly Planet[] }) {
+  const { kind } = planet
+  const world = getPlanetWorld(planet)
+  const look = planetLook(planet)
+  const atmosphere = useMemo(() => new Atmosphere(look), [look])
+  const setSurfaceDayTime = useGameStore((state) => state.setSurfaceDayTime)
 
-  if (!surfaceMode.active || !blocks) return null
+  // The controller mounts after this and starts its clock from here.
+  useLayoutEffect(() => {
+    surfaceClock.day = look.landing
+    setSurfaceDayTime(look.landing)
+  }, [look, setSurfaceDayTime])
 
-  // Biome-specific sky tint and fog. The sun position is driven by the
-  // day/night cycle (handled in SurfaceController), so the sky darkens at night.
-  const skyConfig = getBiomeSky(kind)
-  void findSpawnHeight
-  const angle = dayTime * Math.PI * 2
-  const sunPosition: [number, number, number] = [
-    Math.cos(angle) * 100,
-    Math.sin(angle) * 100,
-    50,
-  ]
+  const detail = DETAILS[useDetailLevel()]
+  const far = useMemo(() => getFarLand(planet, detail.far), [planet, detail.far])
+  const solid = useMemo(() => terrainMaterial(look, atmosphere.uniforms, detail.grain), [look, atmosphere, detail.grain])
+  const water = useMemo(() => waterMaterial(look, atmosphere.uniforms), [look, atmosphere])
+  useEffect(() => () => solid.dispose(), [solid])
+  useEffect(() => () => water.dispose(), [water])
+
+  const arrived = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches ? ARRIVAL : 0)
+  // Islands stand alone in clear air; land has to be gone before it ends.
+  const sight = far ? CHUNK_SIZE / 2 + detail.far : 190
+  useFrame(({ camera, clock, size }, delta) => {
+    arrived.current = Math.min(ARRIVAL, arrived.current + Math.min(delta, 0.05))
+    const lift = 1 - (1 - arrived.current / ARRIVAL) ** 3
+    atmosphere.update(surfaceClock.day, clock.elapsedTime, sight * (0.12 + 0.88 * lift), camera as PerspectiveCamera, size.height)
+  })
 
   return (
     <>
-      <Sky
-        sunPosition={sunPosition}
-        turbidity={skyConfig.turbidity}
-        rayleigh={skyConfig.rayleigh}
-        mieCoefficient={skyConfig.mieCoefficient}
-        mieDirectionalG={skyConfig.mieDirectionalG}
-      />
-      <fog attach="fog" args={[skyConfig.fogColor, 20, 60]} />
-      {/* key={surfaceVersion} forces a rebuild when blocks are edited. */}
-      <VoxelTerrain key={surfaceVersion} blocks={blocks} />
-      <SurfaceController blocks={blocks} />
-      <BaseStructures />
+      <Terrain world={world} solid={solid} water={water} />
+      {far && <FarLand data={far} reach={detail.far} material={solid} />}
+      <SurfaceSky planet={planet} planets={planets} atmosphere={atmosphere} steps={detail.sky} />
+      {kind === 'gas' && <CloudSea look={look} atmosphere={atmosphere} />}
+      {kind === 'gas' && <Drifters look={look} atmosphere={atmosphere} />}
+      <Tufts world={world} kind={kind} look={look} root={blockColor(look, kind === 'ice' ? 'snow' : 'grass')} atmosphere={atmosphere} count={detail.tufts} />
+      <Motes kind={kind} look={look} atmosphere={atmosphere} count={detail.motes} />
+      <SurfaceController world={world} />
+      <BaseStructures world={world} />
     </>
   )
 }
 
-function getBiomeSky(kind: PlanetKind) {
-  switch (kind) {
-    case 'ice':
-      return {
-        sunPosition: [100, 50, 100] as [number, number, number],
-        turbidity: 2,
-        rayleigh: 0.5,
-        mieCoefficient: 0.005,
-        mieDirectionalG: 0.8,
-        ambient: 0.8,
-        sunIntensity: 0.8,
-        fogColor: '#b0c8d8',
-      }
-    case 'gas':
-      return {
-        sunPosition: [200, 100, 50] as [number, number, number],
-        turbidity: 10,
-        rayleigh: 3,
-        mieCoefficient: 0.01,
-        mieDirectionalG: 0.9,
-        ambient: 0.6,
-        sunIntensity: 1.2,
-        fogColor: '#c98a4b',
-      }
-    case 'lava':
-      return {
-        sunPosition: [50, 30, 50] as [number, number, number],
-        turbidity: 20,
-        rayleigh: 5,
-        mieCoefficient: 0.02,
-        mieDirectionalG: 0.95,
-        ambient: 0.5,
-        sunIntensity: 0.5,
-        fogColor: '#ff3a1a',
-      }
-    case 'rocky':
-    default:
-      return {
-        sunPosition: [100, 80, 100] as [number, number, number],
-        turbidity: 6,
-        rayleigh: 1,
-        mieCoefficient: 0.008,
-        mieDirectionalG: 0.85,
-        ambient: 0.6,
-        sunIntensity: 1.0,
-        fogColor: '#a0b0c0',
-      }
-  }
+/** Starts from a guess about the machine, then steps down if frames really are slow. */
+function useDetailLevel(): number {
+  const setDpr = useThree((state) => state.setDpr)
+  const [level, setLevel] = useState(surfaceDetail)
+  const governor = useRef<DetailGovernor>(null)
+  useFrame((_, delta) => {
+    governor.current ??= new DetailGovernor(level, liveSettings.detail === 'high')
+    if (!governor.current.feed(delta)) return
+    surfaceDetail.remember(governor.current.level)
+    setLevel(governor.current.level)
+  })
+  useEffect(() => setDpr(Math.min(window.devicePixelRatio, DETAILS[level].dpr)), [level, setDpr])
+  return level
 }

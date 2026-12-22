@@ -1,6 +1,6 @@
 /**
  * Voxel block types, constants, and block access helpers.
- * World is 32x32 columns, 48 blocks tall.
+ * World is 128x128 columns, 64 blocks tall.
  */
 
 export type BlockType =
@@ -31,6 +31,13 @@ export type BlockType =
   | 'diamond'  // rare, very deep, very high value
   | 'emerald'  // rare, ice biome, very high value
   | 'ruby'     // rare, lava biome, very high value
+  | 'redrock'  // rocky: the dark band in the strata
+  | 'palerock' // rocky: the light band in the strata
+  | 'glowice'  // ice: light trapped in a crack
+  | 'bone'     // ice: what the leviathan left
+  | 'ash'      // lava: dust on cold plates
+  | 'sulphur'  // lava: crust on the banks of a river
+  | 'bladder'  // gas: skin of a balloon tree, lit from inside
 
 export const CHUNK_SIZE = 128
 export const WORLD_HEIGHT = 64
@@ -65,6 +72,13 @@ export const BLOCK_COLORS: Record<BlockType, string> = {
   diamond: '#7fdbff',
   emerald: '#50e070',
   ruby: '#e02050',
+  redrock: '#8e3a35',
+  palerock: '#f0c896',
+  glowice: '#6ffff0',
+  bone: '#f4e6cc',
+  ash: '#7d7486',
+  sulphur: '#e5c93a',
+  bladder: '#ff9db0',
 }
 
 /** Which blocks are solid (collidable). */
@@ -72,14 +86,26 @@ export function isSolid(type: BlockType): boolean {
   return type !== 'air' && type !== 'cloud' && type !== 'water'
 }
 
-/** Which blocks are transparent (for face culling). */
+/** Which blocks you can see past. Everything else hides the faces behind it. */
 export function isTransparent(type: BlockType): boolean {
-  return type === 'air' || type === 'ice' || type === 'cloud' || type === 'leaves' || type === 'crystal' || type === 'water' || type === 'glowstone'
+  return type === 'air' || type === 'water'
+}
+
+/** How brightly a block lights the blocks around it, 0 to 15. */
+export const LIGHT_LEVELS: Partial<Record<BlockType, number>> = {
+  lava: 13,
+  glowstone: 14,
+  glowice: 11,
+  crystal: 12,
+  bladder: 9,
+  diamond: 7,
+  emerald: 7,
+  ruby: 7,
 }
 
 /** Which blocks emit light. */
 export function isLightSource(type: BlockType): boolean {
-  return type === 'lava' || type === 'glowstone' || type === 'crystal' || type === 'diamond' || type === 'emerald' || type === 'ruby'
+  return type in LIGHT_LEVELS
 }
 
 /** All block types in index order (0 = air). */
@@ -88,12 +114,18 @@ export const ALL_TYPES: BlockType[] = [
   'cloud', 'gasrock', 'lava', 'basalt', 'obsidian', 'wood', 'leaves', 'crystal',
   'water', 'plank', 'brick', 'glowstone',
   'coal', 'iron', 'gold', 'diamond', 'emerald', 'ruby',
+  'redrock', 'palerock', 'glowice', 'bone', 'ash', 'sulphur', 'bladder',
 ]
 
 /** Type → index map. */
 export const TYPE_INDEX: Record<BlockType, number> = Object.fromEntries(
   ALL_TYPES.map((t, i) => [t, i]),
 ) as Record<BlockType, number>
+
+/** Where a block lives in the flat world array. */
+export function blockIndex(x: number, y: number, z: number): number {
+  return (x * WORLD_HEIGHT + y) * CHUNK_SIZE + z
+}
 
 /**
  * Get the block type at a position. Returns 'air' if out of bounds.
@@ -102,7 +134,7 @@ export function getBlock(blocks: Uint8Array, x: number, y: number, z: number): B
   if (x < 0 || x >= CHUNK_SIZE || y < 0 || y >= WORLD_HEIGHT || z < 0 || z >= CHUNK_SIZE) {
     return 'air'
   }
-  return ALL_TYPES[blocks[x * WORLD_HEIGHT * CHUNK_SIZE + y * CHUNK_SIZE + z]] || 'air'
+  return ALL_TYPES[blocks[blockIndex(x, y, z)]] || 'air'
 }
 
 /**
@@ -110,23 +142,20 @@ export function getBlock(blocks: Uint8Array, x: number, y: number, z: number): B
  */
 export function setBlock(blocks: Uint8Array, x: number, y: number, z: number, type: BlockType): void {
   if (x < 0 || x >= CHUNK_SIZE || y < 0 || y >= WORLD_HEIGHT || z < 0 || z >= CHUNK_SIZE) return
-  blocks[x * WORLD_HEIGHT * CHUNK_SIZE + y * CHUNK_SIZE + z] = TYPE_INDEX[type]
+  blocks[blockIndex(x, y, z)] = TYPE_INDEX[type]
 }
 
-/**
- * Find a safe spawn position on the surface (top of terrain at centre).
- * Returns the Y of the air block directly above the topmost solid block —
- * i.e. where the player's feet should rest. Callers add PLAYER_HEIGHT for
- * the eye-level camera position.
- */
-export function findSpawnHeight(blocks: Uint8Array): number {
-  const cx = Math.floor(CHUNK_SIZE / 2)
-  const cz = Math.floor(CHUNK_SIZE / 2)
+/** The first open block above the topmost solid one in a column, or just above sea level over a void. */
+export function groundHeight(blocks: Uint8Array, x: number, z: number): number {
   for (let y = WORLD_HEIGHT - 1; y >= 0; y -= 1) {
-    const type = getBlock(blocks, cx, y, cz)
-    if (isSolid(type)) return y + 1
+    if (isSolid(getBlock(blocks, x, y, z))) return y + 1
   }
   return SEA_LEVEL + 1
+}
+
+/** Where the player's feet rest on landing. Callers add PLAYER_HEIGHT for the camera. */
+export function findSpawnHeight(blocks: Uint8Array): number {
+  return groundHeight(blocks, CHUNK_SIZE / 2, CHUNK_SIZE / 2)
 }
 
 /**

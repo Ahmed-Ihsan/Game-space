@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { audio } from '../audio/AudioEngine'
 import { SHIP_SKINS, loadLeaderboard, loadStats } from '../game/progression'
+import type { DetailSetting } from '../game/detail'
 import { loadSettings, saveSettings, type GameSettings } from '../game/settings'
 import { useGameStore } from '../game/store'
 import { isTouchDevice } from '../hooks/useTilt'
@@ -139,6 +140,14 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
           checked={settings.invertY}
           onChange={(invertY) => update({ invertY })}
         />}
+        <label className="field">
+          <span>Planet detail</span>
+          <select className="select" value={settings.detail} onChange={(event) => update({ detail: event.target.value as DetailSetting })}>
+            <option value="auto">Automatic</option>
+            <option value="high">High</option>
+            <option value="low">Low, for slower devices</option>
+          </select>
+        </label>
       </div>
     </Page>
   )

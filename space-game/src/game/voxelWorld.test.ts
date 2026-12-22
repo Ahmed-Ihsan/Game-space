@@ -222,8 +222,8 @@ describe('voxelWorld', () => {
       expect(isTransparent('water')).toBe(true)
     })
 
-    it('glowstone is transparent', () => {
-      expect(isTransparent('glowstone')).toBe(true)
+    it('glowstone hides what is behind it', () => {
+      expect(isTransparent('glowstone')).toBe(false)
     })
   })
 

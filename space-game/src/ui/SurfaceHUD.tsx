@@ -1,6 +1,7 @@
 import { HOTBAR_BLOCKS } from '../game/hotbar'
 import { useGameStore } from '../game/store'
 import { BLOCK_COLORS, ORE_VALUES } from '../game/voxelTypes'
+import { blockColor, planetLook } from '../game/worlds/looks'
 import { setBaseMenuOpen } from '../hooks/useInput'
 import { takeControl, usePointerLocked } from '../hooks/usePointerLock'
 import { isTouchDevice } from '../hooks/useTilt'
@@ -73,6 +74,8 @@ function Hotbar() {
   const select = useGameStore((state) => state.setSurfaceSelectedBlock)
   const block = HOTBAR_BLOCKS[selected]
   const value = ORE_VALUES[block]
+  const planet = useGameStore((state) => state.planets.find((p) => p.id === state.surfaceMode.planetId))
+  const look = planet && planetLook(planet)
   return (
     <div className="hotbar">
       <p>
@@ -89,7 +92,7 @@ function Hotbar() {
             aria-pressed={i === selected}
             onClick={() => select(i)}
           >
-            <span className="hotbar-block" style={{ background: BLOCK_COLORS[type] }} />
+            <span className="hotbar-block" style={{ background: look ? blockColor(look, type) : BLOCK_COLORS[type] }} />
             <span className="hotbar-key">{i + 1}</span>
           </button>
         ))}

@@ -101,6 +101,7 @@
 .fields { max-width: 440px; }
 .field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 16px; padding: 13px 0; font-size: 18px; }
 .field output { color: var(--haze); font-variant-numeric: tabular-nums; }
+.select { min-height: 40px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px 20px 20px 4px; background: var(--night-raised); color: var(--star); font: inherit; font-size: 16px; }
 .field-slider input {
   grid-column: 1 / -1;
   appearance: none;

@@ -35,6 +35,5 @@ export * from './SpectatorCamera'
 
 // Surface scene
 export * from './PlanetSurface'
-export * from './VoxelTerrain'
+export * from './surface/Terrain'
 export * from './SurfaceController'
-export * from './blockTexture'

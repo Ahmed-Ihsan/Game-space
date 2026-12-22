@@ -13,6 +13,9 @@ import { stepAsteroids, asteroidShipCollisions, removeAsteroids, ASTEROID_DAMAGE
 import { blackHoleGravity, blackHoleCollision } from '../game/blackholes'
 import { collectPowerUps, activeEffect, POWERUP_RADIUS, POWERUP_DURATION, type PowerUpType } from '../game/powerups'
 import { resetShip, ship } from '../game/shipState'
+import { DETAILS } from '../game/detail'
+import { prepareWorld } from '../game/worldCache'
+import { surfaceDetail } from '../hooks/surfaceDetail'
 import { useGameStore } from '../game/store'
 import { BASE_GUNS, createProjectile, HOSTILE, projectileHits, removeProjectiles, SOLO_PILOT, stepProjectiles, SHOT_DAMAGE } from '../game/weapons'
 import {
@@ -41,6 +44,7 @@ import {
   SPEED_BOOST_FORCE,
   SLINGSHOT_SCALE,
   DOCKING_ENERGY_RATE,
+  APPROACH,
   DOCKING_POWERUP_CHANCE,
   BOSS_DESTROY_SCORE,
   TRIPLE_SHOT_ANGLE,
@@ -249,6 +253,12 @@ export function GameLoop() {
     const slingshot = planetSlingshot(planets, ship.position, ship.velocity)
     if (slingshot.lengthSq() > 0) {
       ship.velocity.addScaledVector(slingshot, delta * SLINGSHOT_SCALE)
+    }
+
+    // Get the ground ready below before the pilot asks to land on it.
+    const ahead = nearestPlanet(planets, ship.position)
+    if (ahead && ahead.position.distanceTo(ship.position) < ahead.radius + APPROACH) {
+      prepareWorld(ahead, () => DETAILS[surfaceDetail()].far)
     }
 
     // Planet docking: refuel energy slowly when near a planet.

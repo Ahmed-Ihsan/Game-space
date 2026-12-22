@@ -17,6 +17,8 @@ import { projectileHits, removeProjectiles } from '../game/weapons'
 export const SPEED_BOOST_FORCE = 30
 export const SLINGSHOT_SCALE = 0.5
 export const DOCKING_ENERGY_RATE = 15
+/** How near a planet its world starts being built: about three seconds away at full speed. */
+export const APPROACH = 300
 export const DOCKING_POWERUP_CHANCE = 0.5
 export const TRIPLE_SHOT_ANGLE = 0.15
 export const RESPAWN_TIME = 3

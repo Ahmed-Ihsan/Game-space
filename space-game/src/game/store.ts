@@ -156,9 +156,6 @@ interface GameState {
   enterSurface: (planetId: number, planetName: string, planetKind: string) => void
   /** Exit surface mode (launch back to space). */
   exitSurface: () => void
-  /** Increments when a voxel is broken/placed so VoxelTerrain re-renders. */
-  surfaceVersion: number
-  bumpSurfaceVersion: () => void
   /** Currently selected hotbar slot (0-8) for block placement. */
   surfaceSelectedBlock: number
   setSurfaceSelectedBlock: (index: number) => void
@@ -456,8 +453,6 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ surfaceMode: { active: true, planetId, planetName, planetKind } }),
   exitSurface: () =>
     set({ surfaceMode: { active: false, planetId: -1, planetName: '', planetKind: '' } }),
-  surfaceVersion: 0,
-  bumpSurfaceVersion: () => set((state) => ({ surfaceVersion: state.surfaceVersion + 1 })),
   surfaceSelectedBlock: 0,
   setSurfaceSelectedBlock: (index) => set({ surfaceSelectedBlock: index }),
   surfaceTargeting: false,

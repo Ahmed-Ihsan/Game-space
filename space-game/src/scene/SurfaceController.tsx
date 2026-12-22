@@ -9,12 +9,6 @@ import {
   LineBasicMaterial,
   Vector3,
   MathUtils,
-  Points,
-  BufferGeometry,
-  Float32BufferAttribute,
-  PointsMaterial,
-  AmbientLight,
-  DirectionalLight,
 } from 'three'
 import {
   CHUNK_SIZE,
@@ -22,11 +16,11 @@ import {
   findSpawnHeight,
   raycastVoxel,
   getBlock,
-  setBlock,
   isOre,
   ORE_VALUES,
 } from '../game/voxelWorld'
 import { HOTBAR_BLOCKS } from '../game/hotbar'
+import type { SurfaceWorld } from '../game/surfaceWorld'
 import { useGameStore } from '../game/store'
 import { isTextEntry } from '../hooks/isTextEntry'
 import { isBaseMenuOpen } from '../hooks/useInput'
@@ -46,18 +40,9 @@ import {
   DOUBLE_TAP_MS,
   RESPAWN_Y,
   HIGHLIGHT_SCALE,
-  SUN_RADIUS,
-  SUN_Z,
-  SUN_INTENSITY,
-  MOON_INTENSITY,
-  AMBIENT_BASE,
-  AMBIENT_DAY_SCALE,
-  STAR_OPACITY,
-  STAR_COUNT,
-  STAR_RADIUS,
-  STAR_SIZE,
   collides,
 } from './surfaceHelpers'
+import { surfaceClock } from './surface/atmosphere'
 
 /** Matches nothing. By default drei locks the mouse on any click, buttons included. */
 const LOCK_ONLY_FROM_HERE = '#none'
@@ -69,16 +54,16 @@ const LOCK_ONLY_FROM_HERE = '#none'
  *
  * Extras: sprint (Shift), crouch (Ctrl, prevents walking off edges),
  * fly mode (double-tap Space), a block targeting highlight, a 9-slot
- * hotbar (keys 1-9), and a day/night cycle with sun, moon and stars.
+ * hotbar (keys 1-9), and the clock that the sky and light follow.
  */
-export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
+export function SurfaceController({ world }: { world: SurfaceWorld }) {
+  const { blocks } = world
   const controls = useRef<ElementRef<typeof PointerLockControls>>(null)
   const velocity = useRef(new Vector3())
   const direction = useRef(new Vector3())
   const onSurface = useRef(false)
   const { camera, gl } = useThree()
   const exitSurface = useGameStore((state) => state.exitSurface)
-  const bumpSurfaceVersion = useGameStore((state) => state.bumpSurfaceVersion)
   const addScore = useGameStore((state) => state.addScore)
   const setSurfaceSelectedBlock = useGameStore((state) => state.setSurfaceSelectedBlock)
   const setSurfaceTargeting = useGameStore((state) => state.setSurfaceTargeting)
@@ -93,16 +78,10 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
   // Mutable state that should not trigger re-renders.
   const selectedBlock = useRef(0) // index into HOTBAR_BLOCKS
   const flyMode = useRef(false)
-  const dayTime = useRef(0) // 0..1 fraction of the day/night cycle
   const lastSpaceTime = useRef(0)
   const targeting = useRef(false)
   const lastDayStore = useRef(-1)
 
-  // Refs for lights, stars and the targeting highlight.
-  const ambientRef = useRef<AmbientLight>(null)
-  const sunRef = useRef<DirectionalLight>(null)
-  const moonRef = useRef<DirectionalLight>(null)
-  const starsRef = useRef<Points>(null)
   const highlightRef = useRef<LineSegments>(null)
 
   // Wireframe box drawn around the targeted block (slightly oversized to avoid z-fighting).
@@ -112,36 +91,11 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
     return { highlightGeom: geom, highlightMat: mat }
   }, [])
 
-  // Star field scattered on a large sphere, revealed at night.
-  const { starsGeom, starsMat } = useMemo(() => {
-    const geom = new BufferGeometry()
-    const positions: number[] = []
-    for (let i = 0; i < STAR_COUNT; i += 1) {
-      const u = Math.random()
-      const v = Math.random()
-      const theta = u * Math.PI * 2
-      const phi = Math.acos(2 * v - 1)
-      positions.push(
-        STAR_RADIUS * Math.sin(phi) * Math.cos(theta),
-        STAR_RADIUS * Math.cos(phi),
-        STAR_RADIUS * Math.sin(phi) * Math.sin(theta),
-      )
-    }
-    geom.setAttribute('position', new Float32BufferAttribute(positions, 3))
-    const mat = new PointsMaterial({
-      color: 0xffffff,
-      size: STAR_SIZE,
-      sizeAttenuation: true,
-      transparent: true,
-      opacity: 0,
-    })
-    return { starsGeom: geom, starsMat: mat }
-  }, [])
-
   // Set initial camera position.
   useEffect(() => {
     camera.position.copy(playerPos.current)
-    camera.rotation.set(0, 0, 0)
+    // Looking at the landmark, chin slightly up.
+    camera.rotation.set(0.07, 0, 0)
   }, [camera])
 
   // Sync the local selected-block ref whenever the store value changes.
@@ -208,8 +162,7 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
       // The bottom layer is unbreakable.
       if (type === 'obsidian' && hit.y === 0) return
       if (isOre(type)) addScore(ORE_VALUES[type] ?? 0)
-      setBlock(blocks, hit.x, hit.y, hit.z, 'air')
-      bumpSurfaceVersion()
+      world.set(hit.x, hit.y, hit.z, 'air')
       triggerSurfaceBreak()
       return
     }
@@ -225,9 +178,8 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
       y >= Math.floor(py - PLAYER_HEIGHT) && y <= Math.floor(py) &&
       z >= Math.floor(pz - half) && z <= Math.floor(pz + half)
     if (insidePlayer) return
-    setBlock(blocks, x, y, z, HOTBAR_BLOCKS[selectedBlock.current])
-    bumpSurfaceVersion()
-  }, [camera, blocks, bumpSurfaceVersion, triggerSurfaceBreak, addScore])
+    world.set(x, y, z, HOTBAR_BLOCKS[selectedBlock.current])
+  }, [camera, blocks, world, triggerSurfaceBreak, addScore])
 
   useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {
@@ -254,33 +206,10 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
     walkInput.dig = walkInput.place = false
 
     // --- Day/night cycle ---
-    dayTime.current = (dayTime.current + dt / DAY_CYCLE) % 1
-    const angle = dayTime.current * Math.PI * 2
-    const sunX = Math.cos(angle) * SUN_RADIUS
-    const sunY = Math.sin(angle) * SUN_RADIUS
-    const sunZ = SUN_Z
-    const dayFactor = Math.max(0, Math.sin(angle)) // 0 at horizon, 1 at noon
-    const nightFactor = Math.max(0, -Math.sin(angle)) // 0 at horizon, 1 at midnight
-
-    if (sunRef.current) {
-      sunRef.current.position.set(sunX, sunY, sunZ)
-      sunRef.current.intensity = dayFactor * SUN_INTENSITY
-    }
-    if (moonRef.current) {
-      // Moon sits at the opposite position with a lower intensity.
-      moonRef.current.position.set(-sunX, -sunY, -sunZ)
-      moonRef.current.intensity = nightFactor * MOON_INTENSITY
-    }
-    if (ambientRef.current) {
-      ambientRef.current.intensity = AMBIENT_BASE + dayFactor * AMBIENT_DAY_SCALE
-    }
-    if (starsRef.current) {
-      starsMat.opacity = nightFactor * STAR_OPACITY
-      starsRef.current.visible = nightFactor > 0.01
-    }
+    surfaceClock.day = (surfaceClock.day + dt / DAY_CYCLE) % 1
 
     // Throttle store updates for the HUD clock (~once per second of cycle time).
-    const dayRounded = Math.round(dayTime.current * 100) / 100
+    const dayRounded = Math.round(surfaceClock.day * 100) / 100
     if (dayRounded !== lastDayStore.current) {
       lastDayStore.current = dayRounded
       setSurfaceDayTime(dayRounded)
@@ -388,10 +317,6 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
   return (
     <>
       {!isTouchDevice && <PointerLockControls ref={controls} selector={LOCK_ONLY_FROM_HERE} />}
-      <ambientLight ref={ambientRef} intensity={0.6} />
-      <directionalLight ref={sunRef} position={[100, 80, 50]} intensity={1.0} castShadow />
-      <directionalLight ref={moonRef} position={[-100, -80, -50]} intensity={0} />
-      <points ref={starsRef} geometry={starsGeom} material={starsMat} frustumCulled={false} />
       <lineSegments
         ref={highlightRef}
         geometry={highlightGeom}

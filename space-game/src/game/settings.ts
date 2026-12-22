@@ -1,7 +1,11 @@
+import type { DetailSetting } from './detail'
+
 export interface GameSettings {
   masterVolume: number // 0..1
   mouseSensitivity: number // 0.5..2.0
   invertY: boolean
+  /** How finely planet surfaces are drawn. */
+  detail: DetailSetting
 }
 
 const SETTINGS_KEY = 'orbrunner-settings'
@@ -10,6 +14,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   masterVolume: 0.7,
   mouseSensitivity: 1.0,
   invertY: false,
+  detail: 'auto',
 }
 
 /**

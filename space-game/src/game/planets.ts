@@ -284,3 +284,12 @@ export function damagePlanet(planet: Planet, damage: number): boolean {
 
 // Re-export gameplay functions for backward compatibility.
 export * from './planetGameplay'
+
+/**
+ * How many moons a planet has, 0 to 3. It follows from the seed, so the moons
+ * seen from orbit are the ones in the sky after landing.
+ */
+export function moonCount({ seed, kind }: Pick<Planet, 'seed' | 'kind'>): number {
+  // The giants are more likely to host a whole system.
+  return Math.min(3, (seed % 3) + (kind === 'gas' || kind === 'ice' ? 1 : 0))
+}
