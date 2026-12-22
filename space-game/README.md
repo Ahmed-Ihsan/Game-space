@@ -71,8 +71,14 @@ npm run server  # WebSocket server on port 3001
 - Landing and bases are solo only
 
 ### Ship Interior
-- Walk around inside your ship (press `H` in space)
-- Manage crew members and assign them to roles
+- Walk around inside your ship (press `H` in space): a glass-domed hub, the
+  bridge, the reactor, a lounge, and a training bay. Solo only, and the round waits for you
+- Five views through the windows: the real system around you, a tour of its
+  planets, a black hole, a star nursery, and an aurora
+- Four training drills with medals and saved best scores: target range,
+  low-gravity hoops, reactor sequence, docking simulator
+- A button you should not press, a jukebox, a vending machine, and the ship's cat
+- Talk to the crew and assign them to roles
 - Crew bonuses: turn rate, boost length, hull repair, damage to planets, score gain
 
 ### Progression
@@ -99,6 +105,17 @@ npm run server  # WebSocket server on port 3001
 | `M` / `Tab` | Map |
 | `B` | Bases (also on a planet, where you can build) |
 | `Esc` | Pause |
+
+### Inside the Ship
+
+| Input | Action |
+|-------|--------|
+| `W` `A` `S` `D` / Mouse | Walk / look |
+| `Shift` | Run |
+| `F` | Use, or talk. Anything yellow can be used |
+| Click / `Space` | Start a drill, then shoot or throw |
+| `1`-`4` | Reactor bands, top to bottom |
+| `H` / `Esc` | Leave the drill, then the ship |
 
 ### Touch
 
@@ -133,6 +150,7 @@ space-game/
 │   │   ├── voxelWorld.ts       # Voxel block access (solid check, raycast)
 │   │   ├── base.ts             # Military base system
 │   │   ├── shipInterior.ts     # Crew system
+│   │   ├── cabin/              # Ship interior: floor plan, drills, views, lines
 │   │   ├── store.ts            # Zustand state container
 │   │   ├── storeHelpers.ts     # Shared guide/game-phase helpers
 │   │   ├── weapons.ts          # Projectiles
@@ -150,6 +168,7 @@ space-game/
 │   │   ├── VoxelTerrain.tsx    # Voxel world renderer
 │   │   ├── SurfaceController.tsx  # First-person surface controller
 │   │   ├── surfaceHelpers.ts   # Surface constants + collision
+│   │   ├── cabin/              # Ship interior: hull, furniture, crew, drills, skies
 │   │   └── ...                 # stars, nebula, explosions, etc.
 │   ├── ui/                     # React DOM UI (HUD, menus, overlays)
 │   ├── hooks/                  # useInput, useMultiplayer
@@ -174,10 +193,14 @@ space-game/
 - `SurfaceController.tsx` handles first-person voxel mode. Physics constants and
   collision detection are extracted into `surfaceHelpers.ts`.
 
+- Inside the ship, the space outside is a separate scene drawn first
+  (`cabin/SpaceView.tsx`) with the cabin drawn over it, so windows are real holes
+  and sunlight comes in through them.
+
 ## Verifying
 
 ```bash
-npm test        # 429 unit tests over the simulation core
+npm test        # 465 unit tests over the simulation core
 npm run lint    # eslint
 npm run build   # tsc -b && vite build
 ```

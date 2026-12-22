@@ -24,7 +24,8 @@ const ringVertex = /* glsl */ `
   uniform float uScale;
   void main() {
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * (uScale / -mvPosition.z);
+    // Capped, or grains passing close by swell up and white out the view.
+    gl_PointSize = aSize * min(uScale / -mvPosition.z, 3.0);
     gl_Position = projectionMatrix * mvPosition;
   }
 `

@@ -1,3 +1,5 @@
+import type { Tune } from './tunes'
+
 /**
  * Procedural audio engine using Web Audio API.
  * All sounds are generated with oscillators and noise — no external files.
@@ -277,6 +279,117 @@ class AudioEngine {
     noise.connect(distortion).connect(gain).connect(this.masterGain)
     noise.start(now)
     noise.stop(now + 0.15)
+  }
+
+  /** One plain note, `delay` seconds from now. */
+  playNote(frequency: number, seconds = 0.25, type: OscillatorType = 'triangle', level = 0.16, delay = 0): void {
+    if (!this.enabled || !this.ctx || !this.masterGain) return
+    this.note(frequency, this.ctx.currentTime + delay, seconds, type, level, this.masterGain)
+  }
+
+  /** A low rumble that comes and goes with each breath. */
+  playPurr(): void {
+    if (!this.enabled || !this.ctx || !this.masterGain) return
+    const now = this.ctx.currentTime
+    for (let i = 0; i < 26; i += 1) {
+      const breath = Math.sin((i / 26) * Math.PI * 2) ** 2
+      this.note(52 + breath * 8, now + i * 0.055, 0.05, 'sawtooth', 0.05 + breath * 0.09, this.masterGain)
+    }
+  }
+
+  /** A rubber duck: up, then down. */
+  playSqueak(pitch = 1): void {
+    if (!this.enabled || !this.ctx || !this.masterGain) return
+    const now = this.ctx.currentTime
+    const osc = this.ctx.createOscillator()
+    osc.type = 'square'
+    osc.frequency.setValueAtTime(620 * pitch, now)
+    osc.frequency.exponentialRampToValueAtTime(1250 * pitch, now + 0.07)
+    osc.frequency.exponentialRampToValueAtTime(700 * pitch, now + 0.17)
+    const gain = this.ctx.createGain()
+    gain.gain.setValueAtTime(0.07, now)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2)
+    osc.connect(gain).connect(this.masterGain)
+    osc.start(now)
+    osc.stop(now + 0.2)
+  }
+
+  // --- Music ---------------------------------------------------------------
+
+  private musicTimer: ReturnType<typeof setInterval> | null = null
+  private musicGain: GainNode | null = null
+
+  /** Loops a tune until `stopMusic`. Notes are queued slightly ahead, so a slow frame cannot trip it. */
+  startMusic(tune: Tune): void {
+    this.stopMusic()
+    if (!this.ctx || !this.masterGain) return
+    const ctx = this.ctx
+    const out = ctx.createGain()
+    out.gain.value = tune.level
+    out.connect(this.masterGain)
+    this.musicGain = out
+    const step = 60 / tune.tempo / 2
+    let next = ctx.currentTime + 0.05
+    let index = 0
+    const queue = () => {
+      while (next < ctx.currentTime + 0.4) {
+        for (const { notes, type, seconds, level } of tune.parts) {
+          const pitch = notes[index % notes.length]
+          if (pitch > 0) this.note(440 * 2 ** ((pitch - 69) / 12), next, seconds, type, level, out)
+        }
+        if (tune.beat) this.drum(next, index, out)
+        next += step
+        index += 1
+      }
+    }
+    queue()
+    this.musicTimer = setInterval(queue, 120)
+  }
+
+  stopMusic(): void {
+    if (this.musicTimer) clearInterval(this.musicTimer)
+    this.musicTimer = null
+    // Notes already queued go with it.
+    this.musicGain?.disconnect()
+    this.musicGain = null
+  }
+
+  private note(frequency: number, at: number, seconds: number, type: OscillatorType, level: number, out: AudioNode): void {
+    const osc = this.ctx!.createOscillator()
+    osc.type = type
+    osc.frequency.value = frequency
+    const gain = this.ctx!.createGain()
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.exponentialRampToValueAtTime(level, at + 0.012)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds)
+    osc.connect(gain).connect(out)
+    osc.start(at)
+    osc.stop(at + seconds)
+  }
+
+  /** Kick on the beat, hat off it. */
+  private drum(at: number, index: number, out: AudioNode): void {
+    if (index % 2 === 0) {
+      const osc = this.ctx!.createOscillator()
+      osc.frequency.setValueAtTime(130, at)
+      osc.frequency.exponentialRampToValueAtTime(42, at + 0.12)
+      const gain = this.ctx!.createGain()
+      gain.gain.setValueAtTime(0.5, at)
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.16)
+      osc.connect(gain).connect(out)
+      osc.start(at)
+      osc.stop(at + 0.16)
+      return
+    }
+    const hat = this.createNoiseSource(0.05)
+    const filter = this.ctx!.createBiquadFilter()
+    filter.type = 'highpass'
+    filter.frequency.value = 7000
+    const gain = this.ctx!.createGain()
+    gain.gain.setValueAtTime(0.12, at)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.05)
+    hat.connect(filter).connect(gain).connect(out)
+    hat.start(at)
   }
 
   // --- Continuous sounds ---------------------------------------------------

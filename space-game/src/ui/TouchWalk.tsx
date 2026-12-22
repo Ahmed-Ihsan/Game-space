@@ -7,7 +7,7 @@ const STICK_RADIUS = 52
 const LOOK_SPEED = 0.008
 
 /** On foot by touch: a stick under the left thumb, and drag anywhere to look. */
-export function TouchWalk({ blocks = false }: { blocks?: boolean }) {
+export function TouchWalk({ blocks = false, stick = true }: { blocks?: boolean; stick?: boolean }) {
   const last = useRef<{ id: number; x: number; y: number } | null>(null)
   // Leaving the screen takes the controls from under the thumbs.
   useEffect(() => stopWalking, [])
@@ -31,7 +31,7 @@ export function TouchWalk({ blocks = false }: { blocks?: boolean }) {
         onPointerUp={endLook}
         onPointerCancel={endLook}
       />
-      <Stick />
+      {stick && <Stick />}
       {blocks && (
         <div className="walk-pad">
           <button type="button" className="pad-button" onPointerDown={() => { walkInput.place = true }}>Place</button>

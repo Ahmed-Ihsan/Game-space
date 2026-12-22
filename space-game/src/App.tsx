@@ -32,6 +32,7 @@ export default function App() {
           key={place}
           camera={{ fov: BASE_FOV, near: 0.1, far: 12000, position: [0, 2, 10] }}
           dpr={[1, 2]}
+          shadows={place === 'interior' ? 'percentage' : false}
           gl={{ antialias: true }}
         >
           {place === 'interior' ? <ShipInterior /> : place === 'surface' ? <PlanetSurface /> : <Scene />}

@@ -130,14 +130,10 @@ export function useInput(): FlightInput {
       // Base menu toggle: B. One-shot on keydown.
       if (BASE_KEYS.has(event.code) && !shipInteriorMode.active && !online) setBaseMenuOpen(!baseMenuOpen)
       // Ship interior toggle: H. One-shot on keydown. Only works when playing
-      // and not in surface mode (the InteriorController also handles H to exit).
-      if (INTERIOR_KEYS.has(event.code) && !baseMenuOpen) {
-        const { enterShipInterior, exitShipInterior } = useGameStore.getState()
-        if (shipInteriorMode.active) {
-          exitShipInterior()
-        } else if (gamePhase === 'playing' && !surfaceMode.active) {
-          enterShipInterior()
-        }
+      // solo, as in the menu, and not in surface mode; inside, InteriorController handles it.
+      if (INTERIOR_KEYS.has(event.code) && !baseMenuOpen && !shipInteriorMode.active && !online) {
+        const { enterShipInterior } = useGameStore.getState()
+        if (gamePhase === 'playing' && !surfaceMode.active) enterShipInterior()
       }
       refreshKeys()
     }

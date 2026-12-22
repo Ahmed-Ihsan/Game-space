@@ -1,13 +1,13 @@
 /**
  * Ship interior rooms and crew system.
  *
- * The ship has 4 rooms connected by a central corridor. Each room contains
- * one or more crew NPCs that the player can assign to roles, providing
- * passive bonuses during flight.
+ * Four rooms open off a central hub. Each has crew the player can put on
+ * duty, for passive bonuses during flight.
  */
+import { CREW_SPOTS } from './cabin/layout'
 
 export type CrewRole = 'pilot' | 'engineer' | 'medic' | 'gunner' | 'quartermaster'
-export type RoomId = 'bridge' | 'engine' | 'quarters' | 'cargo'
+export type RoomId = 'bridge' | 'reactor' | 'lounge' | 'training'
 
 export interface CrewMember {
   id: string
@@ -21,59 +21,13 @@ export interface CrewMember {
   stationPosition: [number, number, number]
 }
 
-export interface RoomDef {
-  id: RoomId
-  name: string
-  /** Room bounds in interior world coordinates. */
-  bounds: { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number }
-  /** Entry point from the corridor. */
-  doorPosition: [number, number, number]
-  /** Ambient light color for this room. */
-  lightColor: string
-  lightIntensity: number
+/** The floor plan is in `cabin/layout.ts`. */
+export const ROOM_NAMES: Record<RoomId, string> = {
+  bridge: 'Bridge',
+  reactor: 'Reactor',
+  lounge: 'Lounge',
+  training: 'Training bay',
 }
-
-// ── Room definitions ──
-// The interior is laid out along a vertical corridor (Z axis).
-// Bridge is at the top (negative Z), cargo bay at the bottom (positive Z).
-
-export const ROOMS: Record<RoomId, RoomDef> = {
-  bridge: {
-    id: 'bridge',
-    name: 'Bridge',
-    bounds: { minX: -5, maxX: 5, minZ: -12, maxZ: -4, minY: 0, maxY: 4 },
-    doorPosition: [0, 0, -4],
-    lightColor: '#3b82f6',
-    lightIntensity: 0.6,
-  },
-  engine: {
-    id: 'engine',
-    name: 'Engine Room',
-    bounds: { minX: -10, maxX: -4, minZ: -2, maxZ: 4, minY: 0, maxY: 4 },
-    doorPosition: [-4, 0, 0],
-    lightColor: '#f97316',
-    lightIntensity: 0.7,
-  },
-  quarters: {
-    id: 'quarters',
-    name: 'Crew Quarters',
-    bounds: { minX: 4, maxX: 10, minZ: -2, maxZ: 4, minY: 0, maxY: 4 },
-    doorPosition: [4, 0, 0],
-    lightColor: '#fbbf24',
-    lightIntensity: 0.5,
-  },
-  cargo: {
-    id: 'cargo',
-    name: 'Cargo Bay',
-    bounds: { minX: -5, maxX: 5, minZ: 4, maxZ: 12, minY: 0, maxY: 4 },
-    doorPosition: [0, 0, 4],
-    lightColor: '#a3a3a3',
-    lightIntensity: 0.4,
-  },
-}
-
-// Corridor bounds (the central passage connecting all rooms).
-export const CORRIDOR = { minX: -4, maxX: 4, minZ: -4, maxZ: 4, minY: 0, maxY: 4 }
 
 // ── Crew definitions ──
 
@@ -93,43 +47,43 @@ export const INITIAL_CREW: CrewMember[] = [
     room: 'bridge',
     assigned: false,
     color: CREW_ROLE_INFO.pilot.color,
-    stationPosition: [0, 0, -10],
+    stationPosition: CREW_SPOTS[0],
   },
   {
     id: 'engineer-1',
     name: 'Chief Rorik',
     role: 'engineer',
-    room: 'engine',
+    room: 'reactor',
     assigned: false,
     color: CREW_ROLE_INFO.engineer.color,
-    stationPosition: [-7, 0, 1],
+    stationPosition: CREW_SPOTS[1],
   },
   {
     id: 'medic-1',
     name: 'Dr. Solis',
     role: 'medic',
-    room: 'quarters',
+    room: 'lounge',
     assigned: false,
     color: CREW_ROLE_INFO.medic.color,
-    stationPosition: [7, 0, -1],
+    stationPosition: CREW_SPOTS[2],
   },
   {
     id: 'gunner-1',
     name: 'Sgt. Kaine',
     role: 'gunner',
-    room: 'quarters',
+    room: 'training',
     assigned: false,
     color: CREW_ROLE_INFO.gunner.color,
-    stationPosition: [7, 0, 2],
+    stationPosition: CREW_SPOTS[3],
   },
   {
     id: 'quartermaster-1',
     name: 'Qm. Hale',
     role: 'quartermaster',
-    room: 'cargo',
+    room: 'training',
     assigned: false,
     color: CREW_ROLE_INFO.quartermaster.color,
-    stationPosition: [0, 0, 10],
+    stationPosition: CREW_SPOTS[4],
   },
 ]
 
@@ -162,8 +116,5 @@ export function getCrewBonuses(crew: CrewMember[]) {
   return { turnRate, boostDuration, hullRepair, weaponDamage, scoreGain }
 }
 
-/** Player spawn position in the interior (bridge entrance). */
-export const INTERIOR_SPAWN: [number, number, number] = [0, 1.7, -5]
-
-/** Interaction range for talking to NPCs. */
-export const INTERACT_RANGE = 2.5
+/** Where the player comes aboard: the back of the hub, facing the bridge. Eye height is y. */
+export const INTERIOR_SPAWN: readonly [number, number, number] = [0, 1.7, 3.25]
