@@ -6,7 +6,6 @@ import {
   GRAVITY_SOFTENING_FACTOR,
   ORB_PLANET_CLEARANCE,
   PLANET_COUNT,
-  PLANET_MAX_RADIUS,
   PLANET_MIN_RADIUS,
   SHIP_RADIUS,
   SPAWN_RADIUS,
@@ -119,7 +118,28 @@ export function createPlanets(
     }
   }
 
+  crownBoss(planets)
   return planets
+}
+
+/** Makes the largest planet the boss: tougher, always shielded, and armed. */
+function crownBoss(planets: Planet[]): void {
+  if (planets.length === 0) return
+  const boss = planets.reduce((largest, planet) => (planet.radius > largest.radius ? planet : largest))
+  boss.isBoss = true
+  boss.shieldHp = boss.shieldMaxHp = Math.round(boss.hp * 0.5)
+  boss.hp = boss.maxHp = boss.hp * 5
+}
+
+/** Puts every planet back as it was generated. Mutates them in place. */
+export function restorePlanets(planets: readonly Planet[]): void {
+  for (const planet of planets) {
+    planet.hp = planet.maxHp
+    planet.shieldHp = planet.shieldMaxHp
+    planet.destroyed = false
+    planet.bossFireTimer = 0
+    planet.miningYield = 0
+  }
 }
 
 function makePlanet(rng: Rng, id: number, position: Vector3, radius: number, kind?: PlanetKind): Planet {
@@ -127,10 +147,8 @@ function makePlanet(rng: Rng, id: number, position: Vector3, radius: number, kin
   if (axis.lengthSq() < 1e-6) axis.set(0, 1, 0)
   axis.normalize()
   const hp = Math.round(radius * 3)
-  // 20% of planets have shields, boss planets always do.
-  const isBoss = id === 0 && radius > PLANET_MAX_RADIUS * 0.7
-  const hasShield = isBoss || rng() < 0.2
-  const shieldHp = hasShield ? Math.round(hp * 0.5) : 0
+  // 20% of planets have shields.
+  const shieldHp = rng() < 0.2 ? Math.round(hp * 0.5) : 0
   return {
     id,
     position,
@@ -140,14 +158,14 @@ function makePlanet(rng: Rng, id: number, position: Vector3, radius: number, kin
     axis,
     spin: 0.05 + rng() * 0.25,
     seed: Math.floor(rng() * 1e9),
-    hp: isBoss ? hp * 5 : hp,
-    maxHp: isBoss ? hp * 5 : hp,
+    hp,
+    maxHp: hp,
     destroyed: false,
     shieldHp,
     shieldMaxHp: shieldHp,
     capturedBy: -1,
     captureProgress: 0,
-    isBoss,
+    isBoss: false,
     bossFireTimer: 0,
     scanned: false,
     miningYield: 0,

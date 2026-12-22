@@ -119,7 +119,7 @@ export const ENERGY_RECHARGE = 20
 /** Minimum energy required to fire. */
 export const SHOT_MIN_ENERGY = 25
 
-/** Boost/dash: costs energy, gives a forward speed burst. */
+/** Boost: costs energy, pushes forward at BOOST_FORCE units/s^2 for BOOST_DURATION seconds. */
 export const BOOST_COST = 40
 export const BOOST_MIN_ENERGY = 40
 export const BOOST_FORCE = 120

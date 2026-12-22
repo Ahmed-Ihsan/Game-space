@@ -1,7 +1,12 @@
-import { Vector3 } from 'three'
+import { Line3, Vector3 } from 'three'
 
 /** Damage dealt by a single projectile impact. */
 export const SHOT_DAMAGE = 25
+/** `ownerId` of shots no pilot fired. Pilots have ids from 0 up. */
+export const HOSTILE = -1
+export const BASE_GUNS = -2
+/** The pilot's own id in solo play. */
+export const SOLO_PILOT = 0
 /** Muzzle velocity in units/s. */
 export const SHOT_SPEED = 220
 /** Seconds before an unhit projectile despawns. */
@@ -12,26 +17,31 @@ export const MAX_PROJECTILES = 30
 export interface Projectile {
   id: number
   position: Vector3
+  /** Where it was before the last step, so fast shots cannot skip over a target. */
+  previous?: Vector3
   /** Normalised travel direction. */
   velocity: Vector3
   /** Seconds remaining before despawn. */
   life: number
-  /** Player id that fired this projectile, for kill attribution. -1 = enemy/environment. */
+  /** Player id that fired this projectile, or HOSTILE or BASE_GUNS. */
   ownerId: number
 }
 
 let nextId = 1
 
+const path = new Line3()
+const closest = new Vector3()
+
 /**
  * Spawns a projectile from `origin` travelling along `direction` (normalised
  * in place). Returns null if the cap has been reached. `ownerId` tracks who
- * fired it so the server can attribute kills correctly (default -1 = no owner).
+ * fired it, which decides what it can hit and who scores.
  */
 export function createProjectile(
   origin: Vector3,
   direction: Vector3,
   existing: readonly Projectile[],
-  ownerId = -1,
+  ownerId = HOSTILE,
 ): Projectile | null {
   if (existing.length >= MAX_PROJECTILES) return null
   const dir = direction.lengthSq() > 1e-6 ? direction.clone().normalize() : new Vector3(0, 0, -1)
@@ -60,6 +70,7 @@ export function stepProjectiles(
       expired.push(p.id)
       continue
     }
+    p.previous = (p.previous ?? new Vector3()).copy(p.position)
     p.position.addScaledVector(p.velocity, dt)
   }
   return expired
@@ -76,8 +87,9 @@ export function removeProjectiles(projectiles: Projectile[], ids: readonly numbe
 }
 
 /**
- * Finds projectiles within `radius` of `target`. Returns their ids. Used for
- * hit detection against orbs, enemies, and planets.
+ * Finds projectiles whose path during the last step came within `radius` of
+ * `target`. Returns their ids. Used for hit detection against orbs, enemies,
+ * and planets.
  */
 export function projectileHits(
   projectiles: readonly Projectile[],
@@ -87,7 +99,9 @@ export function projectileHits(
   const hits: number[] = []
   const rSq = radius * radius
   for (const p of projectiles) {
-    if (p.position.distanceToSquared(target) <= rSq) hits.push(p.id)
+    path.set(p.previous ?? p.position, p.position)
+    path.closestPointToPoint(target, true, closest)
+    if (closest.distanceToSquared(target) <= rSq) hits.push(p.id)
   }
   return hits
 }

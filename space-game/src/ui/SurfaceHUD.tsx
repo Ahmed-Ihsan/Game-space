@@ -1,113 +1,98 @@
-import { useState } from 'react'
+import { HOTBAR_BLOCKS } from '../game/hotbar'
 import { useGameStore } from '../game/store'
-import { BLOCK_COLORS, ORE_VALUES, isOre, type BlockType } from '../game/voxelWorld'
+import { BLOCK_COLORS, ORE_VALUES } from '../game/voxelTypes'
+import { setBaseMenuOpen } from '../hooks/useInput'
+import { takeControl, usePointerLocked } from '../hooks/usePointerLock'
+import { isTouchDevice } from '../hooks/useTilt'
+import { KeyList } from './MenuPages'
+import { PauseButton } from './PauseButton'
+import { TouchWalk } from './TouchWalk'
 
-/** Blocks shown in the hotbar (keys 1-9). Must match SurfaceController. */
-const HOTBAR_BLOCKS: BlockType[] = [
-  'stone', 'dirt', 'wood', 'plank', 'brick', 'glowstone', 'coal', 'iron', 'gold',
-]
+const WORLD_KINDS: Record<string, string> = {
+  ice: 'Ice world',
+  gas: 'Gas world',
+  lava: 'Lava world',
+  rocky: 'Rocky world',
+}
 
-/**
- * HUD overlay for planet surface mode.
- * Shows planet name, biome, controls, a block hotbar, a day/night clock,
- * a targeting-aware crosshair, and a brief flash when a block is broken.
- */
+/** On foot on a planet. While the mouse is free, the middle explains how to start. */
 export function SurfaceHUD() {
-  const surfaceMode = useGameStore((state) => state.surfaceMode)
+  const surface = useGameStore((state) => state.surfaceMode)
   const exitSurface = useGameStore((state) => state.exitSurface)
-  const selectedBlock = useGameStore((state) => state.surfaceSelectedBlock)
-  const setSurfaceSelectedBlock = useGameStore((state) => state.setSurfaceSelectedBlock)
   const targeting = useGameStore((state) => state.surfaceTargeting)
-  const dayTime = useGameStore((state) => state.surfaceDayTime)
+  const score = useGameStore((state) => state.score)
   const breakTime = useGameStore((state) => state.surfaceBreakTime)
-
-  const [hovered, setHovered] = useState<number | null>(null)
-
-  if (!surfaceMode.active) return null
-
-  const biomeLabel = surfaceMode.planetKind === 'ice' ? 'Ice World'
-    : surfaceMode.planetKind === 'gas' ? 'Gas Giant'
-    : surfaceMode.planetKind === 'lava' ? 'Lava World'
-    : 'Rocky World'
-
-  // Day/night clock: dayTime 0 == 06:00 (sunrise), 0.25 == noon, 0.5 == 18:00, 0.75 == midnight.
-  const hours = (6 + dayTime * 24) % 24
-  const h = Math.floor(hours)
-  const m = Math.floor((hours - h) * 60)
-  const timeLabel = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`
-  const isNight = Math.sin(dayTime * Math.PI * 2) < 0
-
-  const labelText = HOTBAR_BLOCKS[hovered ?? selectedBlock]
-  const selectedOreValue = isOre(labelText) ? ORE_VALUES[labelText] : null
+  const locked = usePointerLocked()
 
   return (
-    <div className="surface-hud">
-      <div className="surface-hud-top">
-        <div className="surface-hud-info">
-          <span className="surface-hud-name">{surfaceMode.planetName || 'Unknown'}</span>
-          <span className="surface-hud-biome">{biomeLabel}</span>
+    <div className="hud">
+      {isTouchDevice && <TouchWalk blocks />}
+      <div className="hud-top-left">
+        <h2 className="place">{surface.planetName}</h2>
+        <p className="place-detail">{WORLD_KINDS[surface.planetKind]}, <LocalTime /></p>
+        <p className="place-detail">{score} points</p>
+      </div>
+      <div className="hud-top-right hud-actions">
+        <PauseButton />
+        <button type="button" className="btn-quiet" onClick={() => setBaseMenuOpen(true)}>Base <kbd>B</kbd></button>
+        <button type="button" className="btn-solid" onClick={exitSurface}>Launch <kbd>L</kbd></button>
+      </div>
+
+      {locked || isTouchDevice ? (
+        <div className="crosshair" data-targeting={targeting} />
+      ) : (
+        <div className="walk-prompt">
+          <button type="button" className="btn-solid" onClick={takeControl}>Walk around</button>
+          <KeyList
+            keys={[
+              [['W A S D'], 'Walk'],
+              [['Space'], 'Jump, or twice to fly'],
+              [['Click'], 'Break a block'],
+              [['Right click'], 'Place a block'],
+              [['Esc'], 'Free the mouse'],
+            ]}
+          />
         </div>
-        <button
-          type="button"
-          className="surface-launch-btn"
-          onClick={exitSurface}
-        >
-          Launch to Space (L)
-        </button>
-      </div>
+      )}
+      {breakTime > 0 && <div key={breakTime} className="break-ring" />}
+      <Hotbar />
+    </div>
+  )
+}
 
-      <div className="surface-time-indicator">
-        <span
-          className="surface-time-icon"
-          style={{
-            display: 'inline-block',
-            width: 14,
-            height: 14,
-            borderRadius: '50%',
-            background: isNight ? '#cfd8e8' : '#ffd44a',
-            boxShadow: isNight ? '0 0 4px rgba(207,216,232,0.6)' : '0 0 6px rgba(255,212,74,0.8)',
-          }}
-        />
-        <span>{timeLabel}</span>
-      </div>
+/** Day time 0 is sunrise at 06:00, 0.5 is sunset. */
+function LocalTime() {
+  const minutes = useGameStore((state) => Math.floor(((6 + state.surfaceDayTime * 24) % 24) * 60))
+  const clock = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  const night = minutes < 6 * 60 || minutes >= 18 * 60
+  return <>{clock} at {night ? 'night' : 'day'}</>
+}
 
-      <div className="surface-hud-controls">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
-        <span><kbd>Shift</kbd> Sprint</span>
-        <span><kbd>Ctrl</kbd> Crouch</span>
-        <span><kbd>Space</kbd> Jump / Fly up</span>
-        <span><kbd>Space x2</kbd> Toggle fly</span>
-        <span><kbd>Mouse</kbd> Look</span>
-        <span><kbd>Click</kbd> Break block</span>
-        <span><kbd>Right-click</kbd> Place block</span>
-        <span><kbd>1</kbd>-<kbd>9</kbd> Select block</span>
-        <span><kbd>L</kbd> Launch</span>
-      </div>
-
-      <div className={`surface-crosshair${targeting ? ' targeting' : ''}`} />
-
-      {breakTime > 0 && <div key={breakTime} className="surface-break-flash" />}
-
-      <div className="surface-hotbar">
-        {HOTBAR_BLOCKS.map((bt, i) => (
-          <div
-            key={bt}
-            className={`surface-hotbar-slot${i === selectedBlock ? ' active' : ''}`}
-            onMouseEnter={() => setHovered(i)}
-            onMouseLeave={() => setHovered(null)}
-            onClick={() => setSurfaceSelectedBlock(i)}
+function Hotbar() {
+  const selected = useGameStore((state) => state.surfaceSelectedBlock)
+  const select = useGameStore((state) => state.setSurfaceSelectedBlock)
+  const block = HOTBAR_BLOCKS[selected]
+  const value = ORE_VALUES[block]
+  return (
+    <div className="hotbar">
+      <p>
+        <span className="hotbar-name">{block}</span>
+        {value && `, ${value} points when mined`}
+      </p>
+      <div className="hotbar-slots">
+        {HOTBAR_BLOCKS.map((type, i) => (
+          <button
+            key={type}
+            type="button"
+            className="hotbar-slot"
+            aria-label={type}
+            aria-pressed={i === selected}
+            onClick={() => select(i)}
           >
-            <div className="surface-hotbar-block" style={{ background: BLOCK_COLORS[bt] }} />
-            <span className="surface-hotbar-key">{i + 1}</span>
-          </div>
+            <span className="hotbar-block" style={{ background: BLOCK_COLORS[type] }} />
+            <span className="hotbar-key">{i + 1}</span>
+          </button>
         ))}
-      </div>
-
-      <div className="surface-hotbar-label">
-        {labelText}
-        {selectedOreValue && (
-          <span className="surface-ore-value">+{selectedOreValue} pts</span>
-        )}
       </div>
     </div>
   )

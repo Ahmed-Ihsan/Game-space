@@ -285,6 +285,14 @@ describe('voxelWorld', () => {
       const result = raycastVoxel(world, { x: 16, y: WORLD_HEIGHT - 1, z: 16 }, { x: 0, y: -1, z: 0 }, 2)
       expect(result).toBeNull()
     })
+
+    it('reaches the seabed for a pilot standing in water', () => {
+      const world = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE * WORLD_HEIGHT)
+      setBlock(world, 5, 3, 5, 'sand')
+      for (const y of [4, 5, 6]) setBlock(world, 5, y, 5, 'water')
+      const result = raycastVoxel(world, { x: 5.5, y: 5.8, z: 5.5 }, { x: 0, y: -1, z: 0 }, 5)
+      expect(result).toEqual({ x: 5, y: 3, z: 5, nx: 0, ny: 1, nz: 0 })
+    })
   })
 
   describe('TYPE_INDEX', () => {

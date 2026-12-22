@@ -7,12 +7,12 @@
 export type StructureType =
   | 'command'    // Command center — required, enables base
   | 'turret'     // Auto-turret — shoots nearby enemies
-  | 'shield'     // Shield generator — protects planet
+  | 'shield'     // Shield generator — protects the ship nearby
   | 'barracks'   // Barracks — spawns AI defenders
   | 'reactor'    // Power reactor — boosts energy regen
-  | 'hangar'     // Hangar — reduces launch cooldown
-  | 'radar'      // Radar — extends detection range
-  | 'storage'    // Storage — increases score multiplier
+  | 'hangar'     // Hangar — repairs the ship on landing
+  | 'radar'      // Radar — points out enemies
+  | 'storage'    // Storage — makes orbs worth more
 
 export interface Structure {
   id: string
@@ -49,7 +49,6 @@ export interface StructureDef {
   cost: number
   maxHp: number
   maxLevel: number
-  icon: string
   color: string
 }
 
@@ -57,81 +56,73 @@ export const STRUCTURE_DEFS: Record<StructureType, StructureDef> = {
   command: {
     type: 'command',
     name: 'Command Center',
-    description: 'Core of your base. Must be built first. Enables all other structures.',
+    description: 'Core of your base. Every other structure needs it.',
     cost: 500,
     maxHp: 300,
     maxLevel: 3,
-    icon: '⬡',
     color: '#22d3ee',
   },
   turret: {
     type: 'turret',
     name: 'Defense Turret',
-    description: 'Auto-targets and fires at nearby enemy ships. Range increases with level.',
+    description: 'Fires at enemy ships that come near. Reaches further with each level.',
     cost: 200,
     maxHp: 150,
     maxLevel: 3,
-    icon: '⊕',
     color: '#ef4444',
   },
   shield: {
     type: 'shield',
     name: 'Shield Generator',
-    description: 'Generates a planetary shield that absorbs incoming damage.',
+    description: 'Protects your ship near this planet. Each level stops a quarter of the damage, up to three quarters.',
     cost: 350,
     maxHp: 200,
     maxLevel: 3,
-    icon: '◍',
     color: '#38bdf8',
   },
   barracks: {
     type: 'barracks',
     name: 'Barracks',
-    description: 'Spawns AI defender ships that patrol around the planet.',
+    description: 'Sends out defender ships that circle the planet and shoot at enemies. One ship per level.',
     cost: 300,
     maxHp: 180,
     maxLevel: 3,
-    icon: '▣',
     color: '#a78bfa',
   },
   reactor: {
     type: 'reactor',
     name: 'Power Reactor',
-    description: 'Boosts energy regeneration when near this planet.',
+    description: 'Recharges your energy faster near this planet. Each level adds half the normal speed.',
     cost: 250,
     maxHp: 120,
     maxLevel: 3,
-    icon: '⚛',
     color: '#fbbf24',
   },
   hangar: {
     type: 'hangar',
     name: 'Hangar Bay',
-    description: 'Reduces launch cooldown and repairs ship on landing.',
+    description: 'Repairs your ship when you land here. Each level mends a third of the hull.',
     cost: 275,
     maxHp: 160,
     maxLevel: 3,
-    icon: '⌂',
     color: '#34d399',
   },
   radar: {
     type: 'radar',
     name: 'Radar Station',
-    description: 'Extends minimap detection range and reveals enemies.',
+    description: 'Points out the nearest enemy while you fly. Watches further around this planet with each level.',
     cost: 225,
     maxHp: 100,
     maxLevel: 3,
-    icon: '◢',
     color: '#f59e0b',
   },
   storage: {
     type: 'storage',
     name: 'Storage Depot',
-    description: 'Increases score multiplier for orbs collected near this planet.',
+    description: 'Makes orbs near this planet worth more. Each level adds a point per orb.',
     cost: 200,
     maxHp: 140,
     maxLevel: 3,
-    icon: '▤',
     color: '#94a3b8',
   },
 }

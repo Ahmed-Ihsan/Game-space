@@ -1,6 +1,9 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { AdditiveBlending, BackSide, Group, ShaderMaterial } from 'three'
+import {
+  AdditiveBlending, BackSide, Group, ShaderMaterial, type Mesh, type MeshStandardMaterial, type SphereGeometry,
+} from 'three'
+import type { Planet } from '../game/planets'
 import { useGameStore } from '../game/store'
 import { planetGlowColor, planetTexture } from './planetTexture'
 
@@ -29,6 +32,12 @@ const atmosphereFragment = /* glsl */ `
     gl_FragColor = vec4(glowColor, fresnel * intensity);
   }
 `
+
+/** Lava always glows. Damage reddens any planet, and destruction flashes. */
+function glowIntensity(planet: Planet): number {
+  const damage = 1 - planet.hp / planet.maxHp
+  return planet.kind === 'lava' ? 0.6 + damage * 0.8 : damage * 1.5 + (planet.destroyed ? 3 : 0)
+}
 
 /**
  * One mesh per planet with a procedural texture, a fresnel atmosphere
@@ -76,6 +85,9 @@ export function Planets() {
       const group = groups.current[i]
       if (!group) continue
       const p = planets[i]
+      // Damage builds up between renders, so it glows from here.
+      const { material } = group.children[0] as Mesh<SphereGeometry, MeshStandardMaterial>
+      material.emissiveIntensity = glowIntensity(p)
       if (p.destroyed) {
         // Destruction sequence: spin wildly and shrink faster.
         group.rotation.x += delta * 3
@@ -99,10 +111,6 @@ export function Planets() {
       {planets.map((planet, i) => {
         const { map, glow } = textures[i]
         const isLava = planet.kind === 'lava'
-        // Damage fraction: 0 at full hp, 1 at destroyed. Shows as red cracks.
-        const damage = 1 - planet.hp / planet.maxHp
-        // When destroyed, flash bright white-orange before fading.
-        const destructionFlash = planet.destroyed ? 3.0 : 0
         const atmMat = atmosphereMaterials.get(planet.kind)
         return (
           <group key={planet.id} position={planet.position}>
@@ -117,7 +125,7 @@ export function Planets() {
                   roughness={isLava ? 0.85 : 0.95}
                   metalness={0.0}
                   emissive={isLava ? glow : '#ff3a1a'}
-                  emissiveIntensity={isLava ? 0.6 + damage * 0.8 : damage * 1.5 + destructionFlash}
+                  emissiveIntensity={glowIntensity(planet)}
                   flatShading={false}
                 />
               </mesh>

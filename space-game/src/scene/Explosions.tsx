@@ -109,6 +109,11 @@ export function Explosions() {
       // Enemy destroyed: cache current positions, then spawn explosions at
       // the last known position of any enemy that's no longer in the array.
       const cache = enemyPositions.current
+      // Starting and leaving a game clear the enemies; that is not a kill.
+      if (state.gamePhase !== 'playing' && !state.online) {
+        cache.clear()
+        return
+      }
       const liveIds = new Set<number>()
       for (const enemy of state.enemies) {
         liveIds.add(enemy.id)

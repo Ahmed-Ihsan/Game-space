@@ -7,6 +7,7 @@
  */
 
 import { Vector3 } from 'three'
+import type { ShipState } from '../game/flight'
 import type { Projectile } from '../game/weapons'
 import { projectileHits, removeProjectiles } from '../game/weapons'
 
@@ -17,12 +18,12 @@ export const SPEED_BOOST_FORCE = 30
 export const SLINGSHOT_SCALE = 0.5
 export const DOCKING_ENERGY_RATE = 15
 export const DOCKING_POWERUP_CHANCE = 0.5
-export const BOOST_SCALE = 10
 export const TRIPLE_SHOT_ANGLE = 0.15
 export const RESPAWN_TIME = 3
 export const RESPAWN_RADIUS = 1400 * 0.8
 export const BLACKHOLE_GRAVITY_SCALE = 0.02
 export const PLANET_DESTROY_SCORE = 20
+export const BOSS_DESTROY_SCORE = 100
 export const SHIP_COLLISION_RADIUS = 3
 
 /**
@@ -109,9 +110,9 @@ export function respawnPosition(): Vector3 {
 }
 
 /**
- * Compute damage direction angle from an enemy position to the ship.
+ * Which side of the ship a hit came from, in degrees: 0 is ahead, 90 is right.
  */
-export function damageDirection(enemyPos: Vector3, shipPos: Vector3): number {
-  const dir = enemyPos.clone().sub(shipPos)
+export function damageDirection(source: Vector3, ship: Pick<ShipState, 'position' | 'quaternion'>): number {
+  const dir = source.clone().sub(ship.position).applyQuaternion(ship.quaternion.clone().invert())
   return Math.atan2(dir.x, -dir.z) * (180 / Math.PI)
 }

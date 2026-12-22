@@ -24,6 +24,8 @@ const FIGHTER_SPEED = 80
 
 export type EnemyKind = 'fighter' | 'interceptor' | 'bomber'
 
+export const ENEMY_KINDS: readonly EnemyKind[] = ['fighter', 'interceptor', 'bomber']
+
 export const ENEMY_STATS: Record<
   EnemyKind,
   { speed: number; radius: number; hp: number; contactDamage: number; score: number }

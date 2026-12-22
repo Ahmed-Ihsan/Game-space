@@ -1,10 +1,15 @@
 import { type Camera, Vector3 } from 'three'
 import { guideAngle, guideOffset, nearestOrb, nearestPlanet } from '../game/guidance'
+import { DOCKING_RANGE } from '../game/planetGameplay'
 import { planetName } from '../game/planetNames'
 import type { Orb } from '../game/pickups'
 import type { Planet } from '../game/planets'
-import type { RemotePlayer } from '../hooks/useMultiplayer'
-import type { Guide } from '../game/store'
+import type { RemotePlayer } from '../game/net'
+import { useGameStore, type Guide, type PlanetGuide } from '../game/store'
+import { NO_RIVAL } from '../game/storeHelpers'
+
+/** Anything the red arrow can point at. */
+export type Rival = Pick<RemotePlayer, 'alive' | 'position' | 'name' | 'color'>
 
 /** Shared scratch vector — avoids per-frame allocation. */
 const scratch = new Vector3()
@@ -21,11 +26,11 @@ export function computeGuidance(
   shipPos: Vector3,
   orbs: readonly Orb[],
   planets: readonly Planet[],
-  remotePlayers: readonly RemotePlayer[],
+  remotePlayers: readonly Rival[],
 ): {
   orb: Guide | null
   player: (Guide & { name: string; color: string }) | null
-  planet: (Guide & { kind: string; isBoss: boolean; hasShield: boolean; name: string }) | null
+  planet: PlanetGuide | null
 } {
   // Orb guidance.
   let orbGuide: Guide | null = null
@@ -76,14 +81,16 @@ export function computeGuidance(
   }
 
   // Planet guidance: nearest non-destroyed planet.
-  let planetGuide: (Guide & { kind: string; isBoss: boolean; hasShield: boolean; name: string }) | null = null
+  let planetGuide: PlanetGuide | null = null
   const planet = nearestPlanet(planets, shipPos)
   if (planet) {
     scratch.copy(planet.position)
     camera.worldToLocal(scratch)
     const { x, y, z } = scratch
+    const height = planet.position.distanceTo(shipPos) - planet.radius
     planetGuide = {
-      distance: Math.round(planet.position.distanceTo(shipPos)),
+      distance: Math.max(0, Math.round(height)),
+      canLand: height <= DOCKING_RANGE,
       angle: Math.round(guideAngle(x, y)),
       offset: Math.round(guideOffset(x, y, z) * 100) / 100,
       ahead: z < 0,
@@ -95,4 +102,13 @@ export function computeGuidance(
   }
 
   return { orb: orbGuide, player: playerGuide, planet: planetGuide }
+}
+
+/** Computes the guidance and shows it in the HUD. */
+export function publishGuidance(...args: Parameters<typeof computeGuidance>): void {
+  const { orb, player, planet } = computeGuidance(...args)
+  const { setGuide, setPlayerGuide, setPlanetGuide } = useGameStore.getState()
+  if (orb) setGuide(orb)
+  setPlayerGuide(player ?? NO_RIVAL)
+  if (planet) setPlanetGuide(planet)
 }

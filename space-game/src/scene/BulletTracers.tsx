@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import {
   AdditiveBlending,
   BufferGeometry,
+  Color,
   Float32BufferAttribute,
   LineBasicMaterial,
   Object3D,
@@ -10,10 +11,11 @@ import {
   type InstancedMesh,
   type LineSegments,
 } from 'three'
-import { MAX_PROJECTILES } from '../game/weapons'
+import { HOSTILE, MAX_PROJECTILES } from '../game/weapons'
 import { useGameStore } from '../game/store'
 
-const SHOT_COLOR = '#67e8f9'
+const SHOT_COLOR = new Color('#67e8f9')
+const HOSTILE_COLOR = new Color('#ff5c6c')
 const TRAIL_LENGTH = 5 // world units behind the projectile tip
 
 const dummy = new Object3D()
@@ -41,13 +43,14 @@ export function BulletTracers() {
     const geo = new BufferGeometry()
     const positions = new Float32Array(MAX_PROJECTILES * 2 * 3)
     geo.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    geo.setAttribute('color', new Float32BufferAttribute(new Float32Array(MAX_PROJECTILES * 2 * 3), 3))
     return geo
   }, [])
 
   const lineMaterial = useMemo(
     () =>
       new LineBasicMaterial({
-        color: SHOT_COLOR,
+        vertexColors: true,
         transparent: true,
         opacity: 0.9,
         blending: AdditiveBlending,
@@ -63,6 +66,7 @@ export function BulletTracers() {
     if (!lineRef || !tipRef) return
 
     const positions = geometry.attributes.position.array as Float32Array
+    const colors = geometry.attributes.color.array as Float32Array
     const count = Math.min(projectiles.length, MAX_PROJECTILES)
 
     for (let i = 0; i < count; i += 1) {
@@ -86,6 +90,11 @@ export function BulletTracers() {
       positions[v1] = tip.x
       positions[v1 + 1] = tip.y
       positions[v1 + 2] = tip.z
+
+      const color = p.ownerId === HOSTILE ? HOSTILE_COLOR : SHOT_COLOR
+      color.toArray(colors, v0)
+      color.toArray(colors, v1)
+      tipRef.setColorAt(i, color)
 
       // Tip sphere.
       dummy.position.copy(tip)
@@ -111,9 +120,11 @@ export function BulletTracers() {
 
     lineRef.geometry.setDrawRange(0, count * 2)
     geometry.attributes.position.needsUpdate = true
+    geometry.attributes.color.needsUpdate = true
 
     tipRef.count = count
     tipRef.instanceMatrix.needsUpdate = true
+    if (tipRef.instanceColor) tipRef.instanceColor.needsUpdate = true
   })
 
   return (
@@ -121,7 +132,7 @@ export function BulletTracers() {
       <lineSegments ref={lines} geometry={geometry} material={lineMaterial} frustumCulled={false} />
       <instancedMesh ref={tips} args={[undefined, undefined, MAX_PROJECTILES]} frustumCulled={false}>
         <sphereGeometry args={[1, 8, 8]} />
-        <meshBasicMaterial color={SHOT_COLOR} toneMapped={false} blending={AdditiveBlending} depthWrite={false} transparent />
+        <meshBasicMaterial toneMapped={false} blending={AdditiveBlending} depthWrite={false} transparent />
       </instancedMesh>
     </group>
   )

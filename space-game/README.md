@@ -12,6 +12,12 @@ npm install
 npm run dev     # vite dev server on http://localhost:5173
 ```
 
+To play online, start the game server as well, then choose **Play online**:
+
+```bash
+npm run server  # WebSocket server on port 3001
+```
+
 ## Features
 
 ### Space Flight
@@ -27,7 +33,7 @@ npm run dev     # vite dev server on http://localhost:5173
 - Enemy fighters, interceptors, and bombers with AI
 - Asteroid fields with collision damage
 - Black holes with gravitational pull
-- Boss planets that fire back
+- One boss planet, the largest in the system, that fires back
 - Combo system for consecutive kills
 - Shield, speed boost, and triple-shot power-ups
 
@@ -53,11 +59,21 @@ npm run dev     # vite dev server on http://localhost:5173
 - 8 structure types: command center, turret, shield, barracks, reactor, hangar, radar, storage
 - Upgrade structures up to level 3
 - Structures cost score (resources)
+- Every structure does something near its planet: turrets fire at enemies,
+  barracks send defenders, the shield cuts hull damage, the reactor refills
+  energy faster, the hangar repairs the ship on landing, the radar points at the
+  nearest enemy, and storage adds points to every orb
+
+### Online Play
+- The server runs the match: it owns hull, energy, lives, and score
+- Everyone flies in the same system, built from the server's seed
+- Points for orbs, enemies, planets, and rival pilots
+- Landing and bases are solo only
 
 ### Ship Interior
 - Walk around inside your ship (press `H` in space)
 - Manage crew members and assign them to roles
-- Crew bonuses: turn rate, weapon damage, score gain
+- Crew bonuses: turn rate, boost length, hull repair, damage to planets, score gain
 
 ### Progression
 - Objective system: collect orbs, destroy enemies
@@ -80,6 +96,15 @@ npm run dev     # vite dev server on http://localhost:5173
 | `V` | Toggle cockpit/chase camera |
 | `L` | Land on nearby planet |
 | `H` | Enter ship interior |
+| `M` / `Tab` | Map |
+| `B` | Bases (also on a planet, where you can build) |
+| `Esc` | Pause |
+
+### Touch
+
+Tilt to steer, with buttons for thrust, brake, boost, and fire. **Land** and
+**Bases** appear near a planet. On foot, use the stick to walk, drag to look, and
+the buttons to place, break, and jump. The ship interior opens from the menu.
 
 ### Surface Mode
 
@@ -112,6 +137,8 @@ space-game/
 │   │   ├── storeHelpers.ts     # Shared guide/game-phase helpers
 │   │   ├── weapons.ts          # Projectiles
 │   │   ├── enemies.ts          # Enemy AI
+│   │   ├── baseEffects.ts      # What base structures do in space
+│   │   ├── arena.ts            # The online match, run by the server
 │   │   └── ...                 # asteroids, blackholes, powerups, etc.
 │   ├── systems/
 │   │   ├── GameLoop.tsx        # Main useFrame — drives the simulation
@@ -128,7 +155,7 @@ space-game/
 │   ├── hooks/                  # useInput, useMultiplayer
 │   ├── audio/                  # Audio engine
 │   └── styles/                 # CSS
-├── server/                     # Multiplayer server (optional)
+├── server/                     # Multiplayer server (sockets around game/arena.ts)
 ├── verify-e2e.mjs              # Playwright e2e smoke test
 └── docs/                       # Design specs
 ```
@@ -150,7 +177,7 @@ space-game/
 ## Verifying
 
 ```bash
-npm test        # 328 unit tests over the simulation core
+npm test        # 429 unit tests over the simulation core
 npm run lint    # eslint
 npm run build   # tsc -b && vite build
 ```

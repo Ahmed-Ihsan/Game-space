@@ -1,4 +1,4 @@
-import { useRef, useEffect, useMemo } from 'react'
+import { useCallback, useRef, useEffect, useMemo } from 'react'
 import type { ElementRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { PointerLockControls } from '@react-three/drei'
@@ -25,9 +25,14 @@ import {
   setBlock,
   isOre,
   ORE_VALUES,
-  type BlockType,
 } from '../game/voxelWorld'
+import { HOTBAR_BLOCKS } from '../game/hotbar'
 import { useGameStore } from '../game/store'
+import { isTextEntry } from '../hooks/isTextEntry'
+import { isBaseMenuOpen } from '../hooks/useInput'
+import { isTouchDevice } from '../hooks/useTilt'
+import { walkInput } from '../hooks/walkInput'
+import { lookDirection, turnView, walkDirection } from '../game/walk'
 import {
   PLAYER_HEIGHT,
   PLAYER_WIDTH,
@@ -51,14 +56,11 @@ import {
   STAR_COUNT,
   STAR_RADIUS,
   STAR_SIZE,
-  cameraForwardRay,
   collides,
 } from './surfaceHelpers'
 
-/** Blocks available in the hotbar (keys 1-9). */
-const HOTBAR_BLOCKS: BlockType[] = [
-  'stone', 'dirt', 'wood', 'plank', 'brick', 'glowstone', 'coal', 'iron', 'gold',
-]
+/** Matches nothing. By default drei locks the mouse on any click, buttons included. */
+const LOCK_ONLY_FROM_HERE = '#none'
 
 /**
  * First-person controller for walking on a planet surface.
@@ -152,10 +154,11 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isTextEntry(e.target)) return
       keys.current[e.code] = true
       if (e.code === 'KeyL') {
-        // Launch back to space.
-        exitSurface()
+        // Launch back to space. Ignore auto-repeat from the press that landed.
+        if (!e.repeat && !useGameStore.getState().paused && !isBaseMenuOpen()) exitSurface()
       } else if (e.code.startsWith('Digit')) {
         // Keys 1-9 select a hotbar slot.
         const n = parseInt(e.code.slice(5), 10)
@@ -195,57 +198,60 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
     }
   }, [gl, exitSurface, setSurfaceSelectedBlock])
 
-  // Block break/place using the shared voxel raycast.
+  /** Breaks the block in the crosshair, or places the selected one against it. */
+  const applyBlock = useCallback((action: 'break' | 'place') => {
+    const hit = raycastVoxel(blocks, camera.position, lookDirection(camera.quaternion), REACH)
+    if (!hit) return
+
+    if (action === 'break') {
+      const type = getBlock(blocks, hit.x, hit.y, hit.z)
+      // The bottom layer is unbreakable.
+      if (type === 'obsidian' && hit.y === 0) return
+      if (isOre(type)) addScore(ORE_VALUES[type] ?? 0)
+      setBlock(blocks, hit.x, hit.y, hit.z, 'air')
+      bumpSurfaceVersion()
+      triggerSurfaceBreak()
+      return
+    }
+
+    const x = hit.x + hit.nx
+    const y = hit.y + hit.ny
+    const z = hit.z + hit.nz
+    // Don't place a block inside the player's body.
+    const half = PLAYER_WIDTH / 2
+    const { x: px, y: py, z: pz } = camera.position
+    const insidePlayer =
+      x >= Math.floor(px - half) && x <= Math.floor(px + half) &&
+      y >= Math.floor(py - PLAYER_HEIGHT) && y <= Math.floor(py) &&
+      z >= Math.floor(pz - half) && z <= Math.floor(pz + half)
+    if (insidePlayer) return
+    setBlock(blocks, x, y, z, HOTBAR_BLOCKS[selectedBlock.current])
+    bumpSurfaceVersion()
+  }, [camera, blocks, bumpSurfaceVersion, triggerSurfaceBreak, addScore])
+
   useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {
       if (!controls.current?.isLocked) return
-      // Raycast from camera centre.
-      const ray = cameraForwardRay(camera)
-      const hit = raycastVoxel(blocks, camera.position, ray, REACH)
-      if (!hit) return
-
-      if (e.button === 0) {
-        // Left click: break block (bedrock is unbreakable).
-        const type = getBlock(blocks, hit.x, hit.y, hit.z)
-        if (type === 'obsidian' && hit.y === 0) return
-        // Ore blocks give score rewards when mined.
-        if (isOre(type)) {
-          const value = ORE_VALUES[type] ?? 0
-          if (value > 0) addScore(value)
-        }
-        setBlock(blocks, hit.x, hit.y, hit.z, 'air')
-        bumpSurfaceVersion()
-        triggerSurfaceBreak()
-      } else if (e.button === 2) {
-        // Right click: place the selected block on the targeted face.
-        const px = hit.x + hit.nx
-        const py = hit.y + hit.ny
-        const pz = hit.z + hit.nz
-        // Don't place a block inside the player's body (AABB check).
-        const half = PLAYER_WIDTH / 2
-        const playerMinX = Math.floor(camera.position.x - half)
-        const playerMaxX = Math.floor(camera.position.x + half)
-        const playerMinY = Math.floor(camera.position.y - PLAYER_HEIGHT)
-        const playerMaxY = Math.floor(camera.position.y)
-        const playerMinZ = Math.floor(camera.position.z - half)
-        const playerMaxZ = Math.floor(camera.position.z + half)
-        const insidePlayer =
-          px >= playerMinX && px <= playerMaxX &&
-          py >= playerMinY && py <= playerMaxY &&
-          pz >= playerMinZ && pz <= playerMaxZ
-        if (!insidePlayer) {
-          setBlock(blocks, px, py, pz, HOTBAR_BLOCKS[selectedBlock.current])
-          bumpSurfaceVersion()
-        }
-      }
+      if (e.button === 0) applyBlock('break')
+      else if (e.button === 2) applyBlock('place')
     }
     window.addEventListener('mousedown', onMouseDown)
     return () => window.removeEventListener('mousedown', onMouseDown)
-  }, [camera, blocks, bumpSurfaceVersion, triggerSurfaceBreak, addScore])
+  }, [applyBlock])
 
   useFrame((_, delta) => {
-    if (!controls.current?.isLocked) return
+    const active = isTouchDevice
+      ? !useGameStore.getState().paused && !isBaseMenuOpen()
+      : controls.current?.isLocked
+    if (!active) return
     const dt = Math.min(delta, 0.1)
+
+    // --- Touch: the view first, so digging hits what the crosshair shows ---
+    turnView(camera.quaternion, walkInput.left, walkInput.up)
+    walkInput.left = walkInput.up = 0
+    if (walkInput.dig) applyBlock('break')
+    if (walkInput.place) applyBlock('place')
+    walkInput.dig = walkInput.place = false
 
     // --- Day/night cycle ---
     dayTime.current = (dayTime.current + dt / DAY_CYCLE) % 1
@@ -281,7 +287,7 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
     }
 
     // --- Block targeting highlight ---
-    const aimRay = cameraForwardRay(camera)
+    const aimRay = lookDirection(camera.quaternion)
     const hit = raycastVoxel(blocks, camera.position, aimRay, REACH)
     if (hit) {
       if (highlightRef.current) {
@@ -301,8 +307,8 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
     }
 
     // --- Movement input ---
-    const forward = (keys.current['KeyW'] ? 1 : 0) - (keys.current['KeyS'] ? 1 : 0)
-    const strafe = (keys.current['KeyD'] ? 1 : 0) - (keys.current['KeyA'] ? 1 : 0)
+    const forward = (keys.current['KeyW'] ? 1 : 0) - (keys.current['KeyS'] ? 1 : 0) + walkInput.forward
+    const strafe = (keys.current['KeyD'] ? 1 : 0) - (keys.current['KeyA'] ? 1 : 0) + walkInput.strafe
     const sprint = keys.current['ShiftLeft'] || keys.current['ShiftRight']
     const crouch = keys.current['ControlLeft'] || keys.current['ControlRight']
 
@@ -315,15 +321,9 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
       if (crouch) speed *= CROUCH_MULTIPLIER
     }
 
-    const yaw = camera.rotation.y
-    const cos = Math.cos(yaw)
-    const sin = Math.sin(yaw)
-    direction.current.set(
-      strafe * cos - forward * sin,
-      0,
-      strafe * sin + forward * cos,
-    )
-    if (direction.current.lengthSq() > 0) direction.current.normalize()
+    walkDirection(camera.quaternion, forward, strafe, direction.current)
+    // A stick pushed part of the way walks slower.
+    speed *= Math.min(1, Math.hypot(forward, strafe))
 
     // Apply horizontal movement.
     velocity.current.x = direction.current.x * speed
@@ -337,7 +337,7 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
     } else {
       // Gravity and jump.
       velocity.current.y -= GRAVITY * dt
-      if (keys.current['Space'] && onSurface.current) {
+      if ((keys.current['Space'] || walkInput.jump) && onSurface.current) {
         velocity.current.y = JUMP_SPEED
         onSurface.current = false
       }
@@ -387,7 +387,7 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
 
   return (
     <>
-      <PointerLockControls ref={controls} />
+      {!isTouchDevice && <PointerLockControls ref={controls} selector={LOCK_ONLY_FROM_HERE} />}
       <ambientLight ref={ambientRef} intensity={0.6} />
       <directionalLight ref={sunRef} position={[100, 80, 50]} intensity={1.0} castShadow />
       <directionalLight ref={moonRef} position={[-100, -80, -50]} intensity={0} />

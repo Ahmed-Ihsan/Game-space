@@ -131,13 +131,14 @@ describe('stepEnemies', () => {
     player.position.set(0, 0, -200)
     const fighter = createEnemy(player.position, 'fighter')
     const interceptor = createEnemy(player.position, 'interceptor')
-    // Step both the same amount; interceptor should close more distance.
+    // They spawn at random distances, so compare how much each one closes.
+    const distance = (enemy: typeof fighter) => enemy.position.distanceTo(player.position)
+    const fighterStart = distance(fighter)
+    const interceptorStart = distance(interceptor)
     for (let i = 0; i < 60; i += 1) {
       stepEnemies([fighter, interceptor], player, 1 / 60)
     }
-    const fighterDist = fighter.position.distanceTo(player.position)
-    const interceptorDist = interceptor.position.distanceTo(player.position)
-    expect(interceptorDist).toBeLessThan(fighterDist)
+    expect(interceptorStart - distance(interceptor)).toBeGreaterThan(fighterStart - distance(fighter))
   })
 })
 

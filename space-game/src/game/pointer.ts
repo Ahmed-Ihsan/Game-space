@@ -27,6 +27,14 @@ export function normalizePointer(
   return { x: applyDeadZone(x, deadZone), y: applyDeadZone(y, deadZone) }
 }
 
+/** A thumb's offset from the middle of its stick, in pixels, as -1..1 (y is +1 forward). */
+export function stickAxes(dx: number, dy: number, radius: number, deadZone = 0.2): { x: number; y: number } {
+  const length = Math.hypot(dx, dy)
+  const reach = applyDeadZone(clamp(length / radius, 0, 1), deadZone)
+  if (reach === 0) return { x: 0, y: 0 }
+  return { x: (dx / length) * reach, y: (-dy / length) * reach }
+}
+
 /**
  * Converts calibrated device-tilt angles (degrees) into the same -1..1 pointer
  * space. `gamma` is left/right tilt and maps to yaw (x); `beta` is front/back

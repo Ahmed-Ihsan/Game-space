@@ -155,3 +155,14 @@ export function loadPlayerName(): string {
 export function savePlayerName(name: string): void {
   safeWrite(NAME_KEY, name)
 }
+
+/** Adds a finished run to the stats and best runs. Returns the best score before it. */
+export function recordRun(
+  score: number,
+  { kills, deaths, maxCombo }: { kills: number; deaths: number; maxCombo: number },
+): number {
+  const previousBest = loadLeaderboard()[0]?.score ?? 0
+  recordGame(loadStats(), { won: false, kills, deaths, maxCombo, score })
+  addToLeaderboard({ name: 'Pilot', score, kills, date: Date.now() })
+  return previousBest
+}

@@ -1,0 +1,48 @@
+/* On foot: planet surfaces and the inside of the ship. */
+.place { font-size: 32px; font-stretch: 112%; letter-spacing: -0.01em; }
+.place-detail { color: var(--star); font-variant-numeric: tabular-nums; }
+.hud-actions { flex-direction: row; align-items: center; gap: 8px; }
+
+.crosshair { position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; translate: -50% -50%; background: linear-gradient(var(--star) 0 0) center / 22px 2px no-repeat, linear-gradient(var(--star) 0 0) center / 2px 22px no-repeat; mix-blend-mode: difference; }
+.crosshair[data-targeting='true'] { scale: 1.3; }
+.break-ring { position: absolute; top: calc(50% - 22px); left: calc(50% - 22px); width: 44px; height: 44px; border: 3px solid var(--star); border-radius: 50%; animation: break 0.3s ease-out forwards; }
+@keyframes break { from { scale: 0.4; } to { scale: 1.2; opacity: 0; } }
+
+.walk-prompt { position: absolute; top: 50%; left: 50%; translate: -50% -50%; display: grid; gap: 14px; justify-items: start; padding: 24px 32px 20px 24px; border-radius: 8px 56px 56px 8px; background: rgb(21 16 61 / 0.92); text-shadow: none; }
+.walk-prompt .btn-solid { font-size: 19px; }
+
+.hotbar { position: absolute; left: 50%; bottom: var(--edge); translate: -50% 0; text-align: center; }
+.hotbar-name { font-weight: 600; }
+.hotbar-name::first-letter { text-transform: uppercase; }
+.hotbar p > .hotbar-name { display: inline-block; }
+.hotbar-slots { display: flex; margin-top: 6px; padding: 5px; border-radius: 8px; background: var(--glass); }
+.hotbar-slot { position: relative; padding: 6px; border-radius: 5px; }
+.hotbar-slot[aria-pressed='true'] { background: var(--star); }
+.hotbar-block { display: block; width: 34px; height: 34px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18); }
+.hotbar-key { position: absolute; right: 9px; bottom: 6px; font-size: 13px; font-weight: 600; line-height: 1; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+
+.roster { display: grid; gap: 3px; margin-top: 10px; }
+.roster li { display: flex; align-items: center; gap: 8px; color: var(--haze); }
+.roster li[data-on='true'] { color: var(--star); }
+.roster-dot { width: 9px; height: 9px; border-radius: 50%; }
+.roster li[data-on='false'] .roster-dot { opacity: 0.45; }
+
+.talk-prompt { position: absolute; white-space: nowrap; left: 50%; bottom: 18%; translate: -50% 0; font-size: 20px; font-weight: 500; }
+.crew-panel { position: absolute; top: 50%; right: max(var(--edge), 8vw); width: min(340px, 100vw - 2 * var(--edge)); translate: 0 -50%; padding: 24px 28px; border-left: 5px solid var(--role); border-radius: 4px 40px 40px 4px; background: rgb(21 16 61 / 0.95); pointer-events: auto; text-shadow: none; }
+.crew-panel h2 { margin-bottom: 8px; font-size: 28px; }
+.crew-panel p { color: var(--haze); }
+.crew-panel p + p { margin-top: 8px; }
+.crew-panel p b { color: var(--star); }
+.crew-actions { display: flex; gap: 8px; margin-top: 20px; }
+
+@media (max-width: 760px), (max-height: 560px) {
+  .place { font-size: 24px; }
+  .place-detail, .roster { font-size: 14px; }
+  .crew-panel { padding: 18px 22px; }
+}
+@media (max-width: 480px) {
+  .hud-actions { flex-direction: column; align-items: flex-end; }
+  .hotbar-slot { padding: 4px; }
+  .hotbar-block { width: 28px; height: 28px; }
+  .hotbar-key { display: none; }
+}

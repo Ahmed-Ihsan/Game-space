@@ -1,15 +1,8 @@
-/* All styles are split into per-area files under src/styles/.
-   This file re-exports them so the existing import in main.tsx still works. */
+@import '@fontsource-variable/saira/wdth.css';
 @import './styles/base.css';
+@import './styles/menu.css';
 @import './styles/hud.css';
-@import './styles/mobile.css';
-@import './styles/lobby.css';
-@import './styles/game-ui.css';
-@import './styles/modes.css';
-@import './styles/progression.css';
-@import './styles/settings.css';
-@import './styles/game-phase.css';
-@import './styles/surface.css';
-@import './styles/full-map.css';
-@import './styles/base-ui.css';
-@import './styles/ship-interior.css';
+@import './styles/map.css';
+@import './styles/ground.css';
+@import './styles/bases.css';
+@import './styles/touch.css';

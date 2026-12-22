@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { audio } from './AudioEngine'
 import { ship } from '../game/shipState'
+import { useGameStore } from '../game/store'
 
 /**
  * React binding for the procedural audio engine.
@@ -41,7 +42,7 @@ export function useAudio() {
   useEffect(() => {
     const TOP_SPEED = 120 // normalising constant; clamped to 0..1 below
     const tick = () => {
-      const speed = ship.velocity.length()
+      const speed = useGameStore.getState().paused ? 0 : ship.velocity.length()
       audio.setEngineThrottle(Math.min(1, speed / TOP_SPEED))
       rafRef.current = requestAnimationFrame(tick)
     }

@@ -3,6 +3,7 @@ import { CHUNK_SIZE, WORLD_HEIGHT, getBlock, isSolid } from './voxelTypes'
 /**
  * Raycast through voxels to find the first solid block hit.
  * Returns the block position and the face normal for placement, or null.
+ * Water lets the ray through, so a pilot standing in it can still reach the seabed.
  */
 export function raycastVoxel(
   blocks: Uint8Array,
@@ -32,7 +33,7 @@ export function raycastVoxel(
   while (t < maxDistance) {
     if (x >= 0 && x < CHUNK_SIZE && y >= 0 && y < WORLD_HEIGHT && z >= 0 && z < CHUNK_SIZE) {
       const type = getBlock(blocks, x, y, z)
-      if (isSolid(type) || type === 'water') {
+      if (isSolid(type)) {
         return { x, y, z, nx, ny, nz }
       }
     }

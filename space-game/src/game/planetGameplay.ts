@@ -124,9 +124,13 @@ export function planetPowerUpType(kind: PlanetKind): 'shield' | 'speed' | 'rapid
  * Returns direction if it's time to fire, null otherwise.
  */
 export const BOSS_FIRE_INTERVAL = 2.0 // seconds
+/** Height above the surface it can hit; its shots fade out just past this. */
+export const BOSS_RANGE = 450
+export const BOSS_SHOT_DAMAGE = 20
 
 export function bossUpdate(planet: Planet, shipPos: Vector3, dt: number): Vector3 | null {
   if (!planet.isBoss || planet.destroyed) return null
+  if (planet.position.distanceTo(shipPos) > planet.radius + BOSS_RANGE) return null
   planet.bossFireTimer += dt
   if (planet.bossFireTimer >= BOSS_FIRE_INTERVAL) {
     planet.bossFireTimer = 0

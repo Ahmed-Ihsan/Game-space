@@ -3,7 +3,7 @@
  * the god-file size and make the code more maintainable.
  */
 
-import { Vector3, Euler } from 'three'
+import type { Vector3 } from 'three'
 import { isSolidAt } from '../game/voxelWorld'
 
 /**
@@ -39,18 +39,6 @@ export const CROUCH_MULTIPLIER = 0.5
 export const DOUBLE_TAP_MS = 300
 export const RESPAWN_Y = -5
 export const HIGHLIGHT_SCALE = 1.001
-
-/**
- * Compute the camera's forward ray (normalized) from its rotation.
- * Used by both block breaking and block targeting.
- */
-export function cameraForwardRay(camera: { rotation: { x: number; y: number; z: number } }): Vector3 {
-  const ray = new Vector3(0, 0, -1).applyEuler(
-    new Euler(camera.rotation.x, camera.rotation.y, camera.rotation.z, 'YXZ'),
-  )
-  ray.normalize()
-  return ray
-}
 
 /**
  * Check if the player AABB collides with any solid block.
