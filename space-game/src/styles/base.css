@@ -27,7 +27,6 @@ html, body, #root {
   background: var(--void);
   color: var(--star);
   font: 400 16px/1.45 'Saira Variable', sans-serif;
-  font-stretch: 100%;
 }
 
 h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; padding: 0; }
@@ -59,8 +58,13 @@ kbd {
   border-radius: 4px;
   background: rgb(7 5 26 / 0.55);
   color: var(--star);
-  font: 500 13px/1.5 'Saira Variable', sans-serif;
+  /* Not the `font` shorthand: the build folds font-stretch into it, where a
+     percentage is invalid, and browsers then drop the whole rule. */
+  font-family: 'Saira Variable', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
   font-stretch: 88%;
+  line-height: 1.5;
   text-align: center;
 }
 
