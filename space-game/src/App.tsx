@@ -1,64 +1,68 @@
 import { Canvas } from '@react-three/fiber'
+import { useAudio } from './audio/useAudio'
 import { BASE_FOV } from './game/constants'
 import { useGameStore } from './game/store'
 import { useInput } from './hooks/useInput'
-import { useAudio } from './audio/useAudio'
-import { Scene } from './scene/Scene'
 import { PlanetSurface } from './scene/PlanetSurface'
+import { Scene } from './scene/Scene'
 import { ShipInterior } from './scene/ShipInterior'
-import { AudioToggle } from './ui/AudioToggle'
-import { SettingsMenu } from './ui/SettingsMenu'
-import { GameUI } from './ui/GameUI'
-import { GameOverOverlay, CountdownOverlay, ObjectiveDisplay, TutorialHints } from './ui/GamePhaseOverlays'
+import { BaseManager } from './ui/BaseManager'
+import { Countdown } from './ui/Countdown'
+import { FullMap } from './ui/FullMap'
+import { GameOver } from './ui/GameOver'
 import { HUD } from './ui/HUD'
-import { Lobby } from './ui/Lobby'
-import { MobileControls } from './ui/MobileControls'
-import { SurfaceHUD } from './ui/SurfaceHUD'
+import { MainMenu } from './ui/MainMenu'
+import { PauseMenu } from './ui/PauseMenu'
 import { ShipInteriorUI } from './ui/ShipInteriorUI'
+import { SurfaceHUD } from './ui/SurfaceHUD'
 import { WebGLBoundary } from './ui/WebGLBoundary'
 
 export default function App() {
-  // Initialise desktop listeners; the shared `input` object is also mutated by
-  // `MobileControls` for tilt and on-screen buttons.
+  // Desktop listeners; touch controls write to the same shared `input` object.
   useInput()
-  // Initialise procedural audio engine on first user gesture.
   useAudio()
-  const surfaceActive = useGameStore((state) => state.surfaceMode.active)
-  const shipInteriorActive = useGameStore((state) => state.shipInteriorMode.active)
-
-  // The interior scene takes priority over surface and space.
-  const inInterior = shipInteriorActive
-  const onSurface = !inInterior && surfaceActive
+  const place = useGameStore((state) =>
+    state.shipInteriorMode.active ? 'interior' : state.surfaceMode.active ? 'surface' : 'space',
+  )
 
   return (
     <WebGLBoundary>
-      <Lobby>
-        <div className="game-canvas">
-          <Canvas
-            key={inInterior ? 'interior' : onSurface ? 'surface' : 'space'}
-            camera={{ fov: BASE_FOV, near: 0.1, far: 12000, position: [0, 2, 10] }}
-            dpr={[1, 2]}
-            gl={{ antialias: true }}
-          >
-            {inInterior ? <ShipInterior /> : onSurface ? <PlanetSurface /> : <Scene />}
-          </Canvas>
-        </div>
-        {inInterior ? (
-          <ShipInteriorUI />
-        ) : onSurface ? (
-          <SurfaceHUD />
-        ) : (
-          <HUD />
-        )}
-        {!inInterior && !onSurface && <GameUI />}
-        {!inInterior && !onSurface && <CountdownOverlay />}
-        {!inInterior && !onSurface && <GameOverOverlay />}
-        {!inInterior && !onSurface && <ObjectiveDisplay />}
-        {!inInterior && !onSurface && <TutorialHints />}
-        <AudioToggle />
-        <SettingsMenu />
-        {!inInterior && !onSurface && <MobileControls />}
-      </Lobby>
+      <div className="game-canvas">
+        <Canvas
+          key={place}
+          camera={{ fov: BASE_FOV, near: 0.1, far: 12000, position: [0, 2, 10] }}
+          dpr={[1, 2]}
+          gl={{ antialias: true }}
+        >
+          {place === 'interior' ? <ShipInterior /> : place === 'surface' ? <PlanetSurface /> : <Scene />}
+        </Canvas>
+      </div>
+      <Screens place={place} />
     </WebGLBoundary>
+  )
+}
+
+/** Exactly one of these faces the player at a time, plus what opens over it. */
+function Screens({ place }: { place: 'interior' | 'surface' | 'space' }) {
+  const phase = useGameStore((state) => state.gamePhase)
+  const online = useGameStore((state) => state.online)
+  const paused = useGameStore((state) => state.paused)
+  const playing = phase === 'playing' || online
+
+  return (
+    <>
+      {/* Online play runs in the menu phase: the menu holds its connection. */}
+      {phase === 'menu' && <MainMenu />}
+      {phase === 'countdown' && <Countdown />}
+      {phase === 'gameover' && <GameOver />}
+      {playing && paused && <PauseMenu />}
+      {playing && !paused && (
+        <>
+          {place === 'interior' ? <ShipInteriorUI /> : place === 'surface' ? <SurfaceHUD /> : <HUD />}
+          {place === 'space' && <FullMap />}
+          {place !== 'interior' && <BaseManager />}
+        </>
+      )}
+    </>
   )
 }

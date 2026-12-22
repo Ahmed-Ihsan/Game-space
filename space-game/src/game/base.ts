@@ -49,7 +49,6 @@ export interface StructureDef {
   cost: number
   maxHp: number
   maxLevel: number
-  icon: string
   color: string
 }
 
@@ -61,7 +60,6 @@ export const STRUCTURE_DEFS: Record<StructureType, StructureDef> = {
     cost: 500,
     maxHp: 300,
     maxLevel: 3,
-    icon: '⬡',
     color: '#22d3ee',
   },
   turret: {
@@ -71,7 +69,6 @@ export const STRUCTURE_DEFS: Record<StructureType, StructureDef> = {
     cost: 200,
     maxHp: 150,
     maxLevel: 3,
-    icon: '⊕',
     color: '#ef4444',
   },
   shield: {
@@ -81,7 +78,6 @@ export const STRUCTURE_DEFS: Record<StructureType, StructureDef> = {
     cost: 350,
     maxHp: 200,
     maxLevel: 3,
-    icon: '◍',
     color: '#38bdf8',
   },
   barracks: {
@@ -91,7 +87,6 @@ export const STRUCTURE_DEFS: Record<StructureType, StructureDef> = {
     cost: 300,
     maxHp: 180,
     maxLevel: 3,
-    icon: '▣',
     color: '#a78bfa',
   },
   reactor: {
@@ -101,7 +96,6 @@ export const STRUCTURE_DEFS: Record<StructureType, StructureDef> = {
     cost: 250,
     maxHp: 120,
     maxLevel: 3,
-    icon: '⚛',
     color: '#fbbf24',
   },
   hangar: {
@@ -111,7 +105,6 @@ export const STRUCTURE_DEFS: Record<StructureType, StructureDef> = {
     cost: 275,
     maxHp: 160,
     maxLevel: 3,
-    icon: '⌂',
     color: '#34d399',
   },
   radar: {
@@ -121,7 +114,6 @@ export const STRUCTURE_DEFS: Record<StructureType, StructureDef> = {
     cost: 225,
     maxHp: 100,
     maxLevel: 3,
-    icon: '◢',
     color: '#f59e0b',
   },
   storage: {
@@ -131,7 +123,6 @@ export const STRUCTURE_DEFS: Record<StructureType, StructureDef> = {
     cost: 200,
     maxHp: 140,
     maxLevel: 3,
-    icon: '▤',
     color: '#94a3b8',
   },
 }

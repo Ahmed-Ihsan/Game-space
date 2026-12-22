@@ -5,7 +5,7 @@
  * and simple setters. Business logic lives in domain modules (base.ts, etc.).
  */
 
-import type { Guide, KillFeedEntry } from './store'
+import type { Guide, KillFeedEntry, PlanetGuide } from './store'
 import type { Enemy, EnemyKind } from './enemies'
 import type { Projectile } from './weapons'
 
@@ -67,16 +67,23 @@ export function playerGuideEqual(
  * Compare two planet guide objects (guide + kind + isBoss + hasShield + name).
  */
 export function planetGuideEqual(
-  a: Guide & { kind: string; isBoss: boolean; hasShield: boolean; name: string },
-  b: Guide & { kind: string; isBoss: boolean; hasShield: boolean; name: string },
+  a: PlanetGuide,
+  b: PlanetGuide,
 ): boolean {
   return (
     guideEqual(a, b) &&
     a.kind === b.kind &&
     a.isBoss === b.isBoss &&
     a.hasShield === b.hasShield &&
-    a.name === b.name
+    a.name === b.name &&
+    a.canLand === b.canLand
   )
+}
+
+/** Off any planet and out of the ship's interior: where the game loop runs. */
+export const IN_SPACE = {
+  surfaceMode: { active: false, planetId: -1, planetName: '', planetKind: '' },
+  shipInteriorMode: { active: false },
 }
 
 /**
@@ -86,6 +93,8 @@ export function planetGuideEqual(
 export function getGameStartState() {
   return {
     gamePhase: 'countdown' as const,
+    paused: false,
+    ...IN_SPACE,
     countdownTime: COUNTDOWN_TIME,
     score: 0,
     combo: 0,

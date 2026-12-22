@@ -1,99 +1,129 @@
-/* === Base: CSS reset, root variables, and global layout === */
+/* Tokens, reset, and the controls every screen shares.
 
+   Colour roles: sun = the main action, orb = guidance and focus,
+   flare = danger. Everything else is star, haze and night. */
 :root {
-  --ink: #e2e8f0;
-  --dim: #94a3b8;
-  --accent: #22d3ee;
-  --accent-glow: rgba(34, 211, 238, 0.35);
-  --accent-dim: rgba(34, 211, 238, 0.12);
-  --panel: rgba(8, 12, 22, 0.72);
-  --panel-solid: rgba(10, 14, 26, 0.95);
-  --panel-border: rgba(56, 189, 248, 0.18);
-  --panel-border-hover: rgba(56, 189, 248, 0.45);
-  --danger: #ef4444;
-  --danger-glow: rgba(239, 68, 68, 0.3);
-  --gold: #f59e0b;
-  --gold-glow: rgba(245, 158, 11, 0.25);
-  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
-  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --glow-sm: 0 0 12px var(--accent-glow);
-  --glow-md: 0 0 24px var(--accent-glow);
-  --glow-lg: 0 0 40px var(--accent-glow);
-  --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--panel-border);
-  --shadow-card-hover: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--panel-border-hover);
-  --gradient-accent: linear-gradient(135deg, #22d3ee 0%, #0891b2 100%);
-  --gradient-panel: linear-gradient(160deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 12, 22, 0.92) 100%);
-  --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  --void: #07051a;
+  --night: #15103d;
+  --night-raised: #221a5c;
+  --star: #f3f0ff;
+  --haze: #b9b1e3;
+  --line: rgb(185 177 227 / 0.28);
+  --sun: #ffc53d;
+  --orb: #5cf0e4;
+  --flare: #ff5c6c;
+  --glass: rgb(13 9 40 / 0.72);
+  --edge: 24px;
+  color-scheme: dark;
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
-html,
-body,
-#root {
+html, body, #root {
   margin: 0;
-  padding: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #04050c;
-  color: var(--ink);
-  font-family: var(--sans);
+  background: var(--void);
+  color: var(--star);
+  font: 400 16px/1.45 'Saira Variable', sans-serif;
+  font-stretch: 100%;
 }
 
-/* The canvas must fill the viewport. R3F's <Canvas> creates a div+canvas
-   pair; both need to be 100% of their parent. We target the .game-canvas
-   wrapper specifically — using #root > div > div would also match HUD stacks
-   and other overlay elements, breaking their flex layout. */
-.game-canvas {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-}
+h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h2, h3, h4 { font-weight: 600; line-height: 1.15; text-wrap: balance; }
+b, strong { font-weight: 600; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--orb); outline-offset: 3px; }
 
-.game-canvas,
-.game-canvas > div,
-.game-canvas > div > div,
-.game-canvas canvas {
+/* The canvas fills the window; R3F wraps it in two divs that must too. */
+.game-canvas { position: fixed; inset: 0; }
+.game-canvas > div, .game-canvas > div > div, .game-canvas canvas {
   width: 100% !important;
   height: 100% !important;
   display: block;
 }
+.game-canvas canvas { touch-action: none; }
 
-canvas {
-  display: block;
-  touch-action: none;
-}
+.icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
 
-.fallback {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 32px;
+kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 0 0.4em;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: rgb(7 5 26 / 0.55);
+  color: var(--star);
+  font: 500 13px/1.5 'Saira Variable', sans-serif;
+  font-stretch: 88%;
   text-align: center;
 }
 
-.fallback h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 500;
+/* Buttons are flat on the left and round on the right, like a planet's edge. */
+.btn-primary, .btn-solid, .btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 4px 999px 999px 4px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-
-.fallback p {
-  margin: 0;
-  max-width: 46ch;
-  color: var(--dim);
+.btn-primary {
+  padding: 14px 40px 14px 20px;
+  background: var(--sun);
+  color: var(--void);
+  font-size: 22px;
+  font-stretch: 110%;
 }
+.btn-solid { padding: 9px 20px 9px 14px; background: var(--sun); color: var(--void); }
+.btn-quiet { padding: 8px 18px 8px 12px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+.btn-primary:hover, .btn-solid:hover { background: #ffd875; }
+.btn-quiet:hover { background: var(--night-raised); }
+.btn-solid:disabled { background: var(--night-raised); color: var(--haze); }
+.btn-quiet:disabled { background: none; color: var(--haze); }
+.btn-solid kbd { background: rgb(7 5 26 / 0.12); border-color: rgb(7 5 26 / 0.4); color: inherit; }
+.btn-danger { color: #ff9aa4; }
 
-.fallback code {
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: rgba(120, 150, 190, 0.14);
-  font: 13px var(--mono);
-  color: var(--dim);
+.text-input {
+  width: 100%;
+  max-width: 340px;
+  padding: 10px 14px;
+  border: 1px solid var(--haze);
+  border-radius: 4px;
+  background: var(--void);
+  user-select: text;
+}
+.text-input::placeholder { color: var(--haze); }
+
+.mark { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
+
+.facts { display: flex; flex-wrap: wrap; gap: 12px 32px; }
+.facts div { display: flex; flex-direction: column-reverse; }
+.facts dt { color: var(--haze); font-size: 15px; }
+.facts dd { font-size: 26px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+.keys div { display: flex; gap: 14px; align-items: baseline; padding: 4px 0; }
+.keys dt { display: flex; gap: 4px; flex: 0 0 88px; }
+.keys dd { color: var(--haze); }
+
+.fallback {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  max-width: 62ch;
+  height: 100%;
+  margin: 0 auto;
+  padding: 24px;
+}
+.fallback h1 { font-size: 30px; line-height: 1.15; }
+.fallback p { color: var(--haze); }
+.fallback code { padding: 10px 14px; border-radius: 4px; background: var(--night); overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }

@@ -1,363 +1,103 @@
-/* The HUD sits over the canvas and must never eat pointer events, since the
-   pointer position is the steering input. */
-.hud {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  user-select: none;
+/* Flight display. The pointer steers and clicks fire, so the display lets
+   both through; only its buttons catch them. */
+.hud { position: fixed; inset: 0; pointer-events: none; user-select: none; text-shadow: 0 1px 6px rgb(7 5 26 / 0.9); }
+.hud button { pointer-events: auto; text-shadow: none; }
+.hud-top-left, .hud-top-centre, .hud-top-right { position: absolute; top: var(--edge); }
+.hud-top-left { left: var(--edge); }
+.hud-top-centre { left: 50%; translate: -50% 0; text-align: center; }
+.hud-top-right { right: var(--edge); display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+
+.hud-score { font-size: 17px; color: var(--haze); }
+.hud-value { margin-right: 2px; font-size: 46px; font-weight: 600; font-stretch: 112%; line-height: 0.9; color: var(--star); font-variant-numeric: tabular-nums; }
+.hud-lives { display: flex; gap: 6px; margin-top: 8px; font-size: 19px; color: var(--sun); }
+.hud-lives [data-lost='true'] { color: var(--haze); opacity: 0.4; }
+.hud-streak { margin-top: 10px; font-size: 19px; font-weight: 600; color: var(--sun); animation: pop 0.25s ease-out; }
+
+.hud-clock { font-size: 32px; font-weight: 600; font-stretch: 112%; line-height: 1; font-variant-numeric: tabular-nums; }
+.hud-clock[data-urgent='true'] { color: var(--flare); }
+.hud-objective { display: grid; grid-template-columns: auto auto; gap: 4px 20px; width: 230px; white-space: nowrap; margin-top: 10px; text-align: left; }
+.hud-objective-count { text-align: right; color: var(--haze); font-variant-numeric: tabular-nums; }
+.hud-objective progress { grid-column: 1 / -1; appearance: none; width: 100%; height: 5px; border: 0; border-radius: 3px; overflow: hidden; background: rgb(185 177 227 / 0.3); }
+.hud-objective progress::-webkit-progress-bar { background: transparent; }
+.hud-objective progress::-webkit-progress-value { background: var(--orb); }
+.hud-objective progress::-moz-progress-bar { background: var(--orb); }
+
+.reticle { position: absolute; top: 50%; left: 50%; width: 260px; height: 260px; translate: -50% -50%; }
+.reticle-gauges { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gauge, .gauge-track { fill: none; stroke-width: 5; stroke-linecap: butt; }
+.gauge-track { stroke: rgb(185 177 227 / 0.25); }
+.gauge { transition: stroke-dasharray 0.2s; }
+.gauge-hull { stroke: var(--star); }
+.gauge-low { stroke: var(--flare); }
+.gauge-energy { stroke: var(--sun); }
+.reticle-hull, .reticle-energy { position: absolute; bottom: 14px; color: var(--haze); font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reticle-hull b, .reticle-energy b { color: var(--star); }
+.reticle-hull { right: calc(100% - 44px); }
+.reticle-energy { left: calc(100% - 44px); }
+.reticle-hull[data-low='true'], .reticle-hull[data-low='true'] b { color: var(--flare); }
+.reticle-dot { position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; translate: -50% -50%; border: 2px solid rgb(243 240 255 / 0.75); border-radius: 50%; }
+.reticle[data-locked='true'] .reticle-dot { border-color: var(--orb); background: rgb(92 240 228 / 0.25); }
+
+/* Each arrow is a full-height strip turned about the centre; the tip is its ::before. */
+.arrow { position: absolute; top: 0; left: 50%; width: 20px; height: 100%; margin-left: -10px; }
+.arrow::before { content: ''; position: absolute; left: 50%; translate: -50% 0; }
+.arrow-orb::before, .arrow-rival::before { width: 18px; height: 14px; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); }
+.arrow-orb::before { top: 44px; background: var(--orb); }
+.arrow-rival::before { top: 24px; background: var(--flare); }
+.arrow-planet::before { top: 28px; width: 10px; height: 10px; border: 2px solid var(--haze); border-radius: 50%; }
+.arrow-orb[data-locked='true'] { opacity: 0; }
+
+.minimap { position: relative; width: 168px; height: 168px; border-radius: 50%; background: var(--glass); }
+.minimap canvas { width: 100%; height: 100%; display: block; }
+.minimap kbd { position: absolute; right: 2px; bottom: 6px; background: var(--night); }
+
+.hud-targets { display: grid; gap: 2px; justify-items: end; color: var(--haze); font-size: 15px; font-variant-numeric: tabular-nums; }
+.hud-targets b { color: var(--star); }
+.hud-targets li::before { content: ''; display: inline-block; width: 11px; height: 9px; margin-right: 7px; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); }
+.target-orb::before { background: var(--orb); }
+.target-rival::before { background: var(--flare); }
+
+.hud-speed { position: absolute; left: var(--edge); bottom: var(--edge); color: var(--haze); }
+.hud-readout { font-size: 38px; font-weight: 600; font-stretch: 112%; line-height: 1; color: var(--star); font-variant-numeric: tabular-nums; }
+
+.hud-planet { position: absolute; right: var(--edge); bottom: var(--edge); text-align: right; }
+.hud-planet-name { font-size: 22px; font-weight: 600; line-height: 1.2; }
+.hud-planet-name::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border: 2px solid var(--haze); border-radius: 50%; }
+.hud-planet-detail { color: var(--haze); font-variant-numeric: tabular-nums; }
+.hud-planet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+.first-keys { position: absolute; left: 50%; bottom: var(--edge); translate: -50% 0; display: flex; gap: 18px; white-space: nowrap; color: var(--haze); }
+
+.kill-feed { position: absolute; left: var(--edge); bottom: 84px; font-size: 15px; color: var(--haze); }
+.kill-feed li { animation: feed 5s forwards; }
+
+.damage-direction { position: absolute; top: calc(50% - 170px); left: calc(50% - 170px); width: 340px; height: 340px; border-radius: 50%; border: 12px solid transparent; border-top-color: var(--flare); animation: fade 0.8s forwards; }
+.hit-marker { position: absolute; top: calc(50% - 20px); left: calc(50% - 20px); width: 40px; height: 40px; background: linear-gradient(var(--star) 0 0) center / 40px 2px no-repeat, linear-gradient(var(--star) 0 0) center / 2px 40px no-repeat; rotate: 45deg; mask: radial-gradient(circle, transparent 9px, #000 10px); animation: fade 0.2s forwards; }
+.low-hull { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 58%, rgb(255 92 108 / 0.42)); }
+
+.countdown { position: fixed; inset: 0; display: grid; align-content: start; padding-top: 13vh; justify-items: center; gap: 8px; pointer-events: none; text-shadow: 0 2px 24px var(--void); }
+.countdown strong { font-size: min(26vh, 40vw); font-weight: 700; font-stretch: 125%; line-height: 0.8; color: var(--sun); animation: pop 0.3s ease-out; }
+.countdown p { margin-top: 26px; font-size: 22px; font-weight: 500; }
+
+@keyframes pop { from { scale: 1.35; opacity: 0; } }
+@keyframes fade { to { opacity: 0; } }
+@keyframes feed { 80% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (max-width: 760px), (max-height: 560px) {
+  :root { --edge: 14px; }
+  .hud-value { font-size: 34px; }
+  .hud-clock { font-size: 24px; }
+  .hud-objective { width: 170px; font-size: 14px; }
+  .minimap { width: 108px; height: 108px; }
+  .reticle { width: 200px; height: 200px; }
+  .first-keys { display: none; }
 }
-
-.hud-panel {
-  position: absolute;
-  padding: 10px 14px;
-  border: 1px solid var(--panel-border);
-  border-radius: 12px;
-  background: var(--gradient-panel);
-  backdrop-filter: blur(12px);
-  box-shadow: var(--shadow-card);
+@media (max-height: 420px) {
+  .minimap { width: 82px; height: 82px; }
+  .hud-top-right { gap: 6px; }
 }
-
-/* Stacks group panels into a flex column so they never overlap regardless of
-   content height. Replaces fragile hardcoded `top` offsets. */
-.hud-stack {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  pointer-events: none;
+@media (orientation: portrait) {
+  /* No room beside the map: the clock and objective go under the score. */
+  .hud-top-centre { top: 118px; left: var(--edge); translate: none; text-align: left; }
 }
-
-.hud-stack-left {
-  top: 20px;
-  left: 20px;
-  align-items: flex-start;
-}
-
-.hud-stack-right {
-  top: 20px;
-  right: 20px;
-  align-items: flex-end;
-}
-
-.hud-stack-bottom-left {
-  bottom: 20px;
-  left: 20px;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 20px;
-}
-
-/* Panels inside a stack are no longer self-positioned; they flow with the
-   flex layout. */
-.hud-stack .hud-panel {
-  position: relative;
-}
-
-.hud-score {
-  display: flex;
-  flex-direction: column;
-  min-width: 132px;
-}
-
-.hud-lives {
-  font-size: 16px;
-  color: #ef4444;
-  letter-spacing: 2px;
-}
-
-.hud-hp {
-  width: 180px;
-}
-
-.hud-bar-hp {
-  background: rgba(239, 68, 68, 0.15);
-}
-
-.hud-bar-fill-hp {
-  background: linear-gradient(90deg, #b91c1c, #ef4444);
-}
-
-.hud-label {
-  font-size: 11px;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.hud-value {
-  font: 600 34px/1 var(--mono);
-  color: var(--accent);
-}
-
-.hud-speed {
-  width: 240px;
-  max-width: 42vw;
-}
-
-.hud-energy {
-  width: 180px;
-  max-width: 32vw;
-}
-
-.hud-minimap {
-  padding: 8px;
-}
-
-.minimap-canvas {
-  display: block;
-  border-radius: 4px;
-}
-
-.hud-bar-energy {
-  background: rgba(103, 232, 249, 0.15);
-}
-
-.hud-bar-fill-energy {
-  background: linear-gradient(90deg, #0891b2, #67e8f9);
-}
-
-.hud-bar {
-  height: 7px;
-  margin: 8px 0 6px;
-  border-radius: 4px;
-  background: rgba(120, 150, 190, 0.2);
-  overflow: hidden;
-}
-
-.hud-bar-fill {
-  height: 100%;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #0ea5e9, var(--accent));
-  transition: width 120ms linear;
-}
-
-.hud-readout {
-  font: 13px/1 var(--mono);
-  color: var(--dim);
-}
-
-.hud-controls {
-  right: 20px;
-  bottom: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--dim);
-  max-height: calc(100vh - 280px);
-  overflow-y: auto;
-}
-
-kbd {
-  padding: 2px 7px;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  background: var(--accent-dim);
-  font: 600 12px/1.5 var(--mono);
-  color: var(--accent);
-}
-
-/* Marks the screen centre, which is the neutral point for steering. */
-.hud-reticle {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 26px;
-  height: 26px;
-  margin: -13px 0 0 -13px;
-  border: 1px solid rgba(34, 211, 238, 0.35);
-  border-radius: 50%;
-}
-
-/* Rotating container: the arrow sits above the reticle and swings around it. */
-.hud-guide {
-  position: absolute;
-  inset: 0;
-  transition: transform 120ms linear;
-}
-
-.hud-guide::before {
-  content: '';
-  position: absolute;
-  top: -22px;
-  left: 50%;
-  margin-left: -6px;
-  border: 6px solid transparent;
-  border-bottom-color: var(--accent);
-}
-
-/* Amber while the orb is behind you, so the arrow reads as "turn around". */
-.hud-guide[data-ahead='false']::before {
-  border-bottom-color: #f59e0b;
-  opacity: 0.75;
-}
-
-/* Lined up: the arrow gets out of the way and the reticle confirms the lock. */
-.hud-guide[data-locked='true']::before {
-  opacity: 0;
-}
-
-.hud-reticle[data-locked='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
-}
-
-.hud-target {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.hud-player-target {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  border-width: 2px;
-}
-
-/* Player guidance arrow: red, larger, outer ring of the reticle. */
-.hud-guide-player {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 4px;
-  height: 90px;
-  margin: -90px 0 0 -2px;
-  border-radius: 2px;
-  background: linear-gradient(to top, transparent, #ef4444 30%, #ef4444);
-  transform-origin: 50% 100%;
-  opacity: 0.8;
-  pointer-events: none;
-}
-
-.hud-guide-planet {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 3px;
-  height: 70px;
-  margin: -70px 0 0 -1.5px;
-  border-radius: 2px;
-  background: linear-gradient(to top, transparent, #10b981 30%, #10b981);
-  transform-origin: 50% 100%;
-  opacity: 0.7;
-  pointer-events: none;
-}
-
-.hud-planet-target {
-  bottom: 130px;
-  left: 20px;
-  border-left: 3px solid #10b981;
-}
-
-.hud-distance {
-  font: 600 17px/1 var(--mono);
-  color: var(--ink);
-}
-
-.hud-reticle::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 3px;
-  height: 3px;
-  margin: -1.5px 0 0 -1.5px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.fallback {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 32px;
-  text-align: center;
-}
-
-.fallback h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 500;
-}
-
-.fallback p {
-  margin: 0;
-  max-width: 46ch;
-  color: var(--dim);
-}
-
-.fallback code {
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: rgba(120, 150, 190, 0.14);
-  font: 13px var(--mono);
-  color: var(--dim);
-}
-
-/* ───────────────────────────────────────────────────────────────────────
-   Responsive HUD. The base layout targets desktop widths; below these
-   breakpoints panels shrink, the minimap scales down, and the controls
-   reference collapses so the canvas stays visible.
-   ─────────────────────────────────────────────────────────────────────── */
-
-/* Tablet / narrow desktop: trim panel widths and minimap. */
-@media (max-width: 900px) {
-  .hud-score { min-width: 108px; }
-  .hud-value { font-size: 28px; }
-  .hud-hp { width: 150px; }
-  .hud-speed { width: 200px; max-width: 38vw; }
-  .hud-energy { width: 150px; max-width: 28vw; }
-
-  /* Scale the 200×200 minimap buffer down for display. */
-  .minimap-canvas {
-    width: 150px;
-    height: 150px;
-  }
-
-  .hud-controls { font-size: 12px; }
-}
-
-/* Phone / very narrow: stack speed/energy vertically, hide the controls
-   reference (it's documented elsewhere), and shrink the minimap further. */
-@media (max-width: 600px) {
-  .hud-stack-bottom-left {
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .hud-speed,
-  .hud-energy {
-    width: 140px;
-    max-width: 60vw;
-  }
-
-  .hud-hp { width: 140px; }
-  .hud-score { min-width: 96px; }
-  .hud-value { font-size: 24px; }
-
-  .minimap-canvas {
-    width: 110px;
-    height: 110px;
-  }
-
-  /* The keyboard reference is too dense for a phone; hide it rather than
-     letting it cover the canvas. Touch controls are handled separately by
-     MobileControls. */
-  .hud-controls { display: none; }
-
-  /* Tighter margins so panels don't crowd the canvas edges. */
-  .hud-stack-left { top: 12px; left: 12px; }
-  .hud-stack-right { top: 12px; right: 12px; }
-  .hud-stack-bottom-left { bottom: 12px; left: 12px; }
-
-  .hud-planet-target {
-    bottom: 110px;
-    left: 12px;
-    max-width: 60vw;
-  }
-}
-
+@media (pointer: coarse) { button kbd { display: none; } }

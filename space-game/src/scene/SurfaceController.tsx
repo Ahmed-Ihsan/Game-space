@@ -25,9 +25,11 @@ import {
   setBlock,
   isOre,
   ORE_VALUES,
-  type BlockType,
 } from '../game/voxelWorld'
+import { HOTBAR_BLOCKS } from '../game/hotbar'
 import { useGameStore } from '../game/store'
+import { isTextEntry } from '../hooks/isTextEntry'
+import { isBaseMenuOpen } from '../hooks/useInput'
 import { lookDirection, walkDirection } from '../game/walk'
 import {
   PLAYER_HEIGHT,
@@ -54,11 +56,6 @@ import {
   STAR_SIZE,
   collides,
 } from './surfaceHelpers'
-
-/** Blocks available in the hotbar (keys 1-9). */
-const HOTBAR_BLOCKS: BlockType[] = [
-  'stone', 'dirt', 'wood', 'plank', 'brick', 'glowstone', 'coal', 'iron', 'gold',
-]
 
 /**
  * First-person controller for walking on a planet surface.
@@ -152,10 +149,11 @@ export function SurfaceController({ blocks }: { blocks: Uint8Array }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isTextEntry(e.target)) return
       keys.current[e.code] = true
       if (e.code === 'KeyL') {
         // Launch back to space. Ignore auto-repeat from the press that landed.
-        if (!e.repeat) exitSurface()
+        if (!e.repeat && !useGameStore.getState().paused && !isBaseMenuOpen()) exitSurface()
       } else if (e.code.startsWith('Digit')) {
         // Keys 1-9 select a hotbar slot.
         const n = parseInt(e.code.slice(5), 10)

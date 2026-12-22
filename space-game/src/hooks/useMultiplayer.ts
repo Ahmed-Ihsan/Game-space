@@ -34,7 +34,7 @@ interface ServerState {
  * a join function.
  */
 export function useMultiplayer(url: string | null) {
-  const [status, setStatus] = useState<ConnectionStatus>('disconnected')
+  const [status, setStatus] = useState<ConnectionStatus>(url ? 'connecting' : 'disconnected')
   const wsRef = useRef<WebSocket | null>(null)
 
   const join = useCallback((name: string) => {

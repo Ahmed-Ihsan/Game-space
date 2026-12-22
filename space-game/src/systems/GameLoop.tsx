@@ -9,7 +9,7 @@ import { planetName } from '../game/planetNames'
 import { stepAsteroids, asteroidShipCollisions, removeAsteroids, ASTEROID_DAMAGE, ASTEROID_SCORE } from '../game/asteroids'
 import { blackHoleGravity, blackHoleCollision } from '../game/blackholes'
 import { collectPowerUps, activeEffect, POWERUP_RADIUS, POWERUP_DURATION, type PowerUpType } from '../game/powerups'
-import { ship } from '../game/shipState'
+import { resetShip, ship } from '../game/shipState'
 import { useGameStore } from '../game/store'
 import { createProjectile, projectileHits, removeProjectiles, stepProjectiles, SHOT_DAMAGE } from '../game/weapons'
 import {
@@ -23,7 +23,7 @@ import {
   stepEnemies,
 } from '../game/enemies'
 import { PLAYER_MAX_HP, PLAYER_LIVES, RESPAWN_INVULN, HIT_INVULN, takeHit } from '../game/player'
-import { useInput } from '../hooks/useInput'
+import { isBaseMenuOpen, useInput } from '../hooks/useInput'
 import { audio } from '../audio/AudioEngine'
 import { computeGuidance } from './guidanceCompute'
 import { getCrewBonuses } from '../game/shipInterior'
@@ -70,10 +70,7 @@ function resetGameLoopState() {
   powerUpTimer = 0
   orbsCollected = 0
   enemiesKilled = 0
-  ship.position.set(420, 0, 0)
-  ship.velocity.set(0, 0, 0)
-  ship.quaternion.identity()
-  ship.bank = 0
+  resetShip()
   resetRoundClock()
 }
 
@@ -170,9 +167,12 @@ export function GameLoop() {
     // During gameover or menu, don't run game logic.
     if (gamePhase !== 'playing') return
 
-    // Pause the simulation while the player is inside the ship interior.
-    const { shipInteriorMode } = useGameStore.getState()
-    if (shipInteriorMode.active) return
+    // Pause the simulation in menus and while the player is inside the ship.
+    const { shipInteriorMode, paused } = useGameStore.getState()
+    if (shipInteriorMode.active || paused || isBaseMenuOpen()) {
+      input.fire = false
+      return
+    }
 
     const timeLeft = tickRoundClock(delta)
     if (timeLeft === 0) {

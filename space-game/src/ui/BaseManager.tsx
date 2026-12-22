@@ -1,292 +1,169 @@
-import { useState, useEffect } from 'react'
-import { useGameStore } from '../game/store'
-import { planetName } from '../game/planetNames'
-import { isBaseMenuOpen, subscribeBaseMenu, setBaseMenuOpen } from '../hooks/useInput'
+import { useEffect, useState } from 'react'
 import {
-  STRUCTURE_DEFS,
-  STRUCTURE_ORDER,
-  getBaseSummary,
-  getStructureCost,
-  canBuild,
+  STRUCTURE_DEFS, STRUCTURE_ORDER, canBuild, getBaseSummary, getStructureCost,
+  type PlanetBase, type Structure,
 } from '../game/base'
-import type { PlanetBase } from '../game/base'
+import { planetName } from '../game/planetNames'
+import type { Planet } from '../game/planets'
+import { useGameStore } from '../game/store'
+import { PLANET_COLORS } from '../game/systemMap'
+import { isBaseMenuOpen, setBaseMenuOpen, subscribeBaseMenu } from '../hooks/useInput'
+import { CloseIcon, StructureIcon } from './icons'
 
-/**
- * Base management overlay. Opens with B key during gameplay.
- * Supports multiple bases — one per planet. Shows:
- * 1. Overview of all planets with/without bases.
- * 2. Selected planet detail: build/upgrade/remove structures.
- */
+/** Structures land at random spots within this many blocks of the base centre. */
+const BUILD_SPREAD = 60
+const scatter = () => (Math.random() - 0.5) * BUILD_SPREAD
+
+/** Claim planets and build on them. Works from space; building needs a landing. */
 export function BaseManager() {
-  const [open, setOpen] = useState(isBaseMenuOpen())
+  const [open, setOpen] = useState(isBaseMenuOpen)
   useEffect(() => subscribeBaseMenu(setOpen), [])
+  return open ? <BaseScreen /> : null
+}
 
+function BaseScreen() {
+  const planets = useGameStore((state) => state.planets).filter((planet) => !planet.destroyed)
   const bases = useGameStore((state) => state.bases)
-  const planets = useGameStore((state) => state.planets)
   const score = useGameStore((state) => state.score)
-  const surfaceMode = useGameStore((state) => state.surfaceMode)
-  const claimBase = useGameStore((state) => state.claimBase)
-  const buildBaseStructure = useGameStore((state) => state.buildBaseStructure)
-  const upgradeBaseStructure = useGameStore((state) => state.upgradeBaseStructure)
-  const removeBaseStructure = useGameStore((state) => state.removeBaseStructure)
-
-  const [selectedPlanet, setSelectedPlanet] = useState<number | null>(null)
-  const [baseName, setBaseName] = useState('')
-
-  if (!open) return null
-  const close = () => setBaseMenuOpen(false)
-
-  // Find the base on the selected planet (if any).
-  const selectedBase = selectedPlanet !== null
-    ? bases.find((b) => b.planetId === selectedPlanet)
-    : null
-  const selectedPlanetData = selectedPlanet !== null
-    ? planets.find((p) => p.id === selectedPlanet)
-    : null
-
-  const handleClaim = () => {
-    if (selectedPlanet === null) return
-    const name = baseName.trim() || `${selectedPlanetData?.kind ?? 'Outpost'} Alpha`
-    claimBase(selectedPlanet, name)
-    setBaseName('')
-  }
-
-  const isOnSelectedPlanet = surfaceMode.active && surfaceMode.planetId === selectedPlanet
+  const landedOn = useGameStore((state) => state.surfaceMode.planetId)
+  const nearest = useGameStore((state) => state.planetGuide.name)
+  // Open on the planet the player is on, or else the one they are flying past.
+  const [selectedId, setSelectedId] = useState(() => {
+    const start = planets.find((p) => p.id === landedOn) ?? planets.find((p) => planetName(p.seed, p.kind) === nearest)
+    return (start ?? planets[0])?.id
+  })
+  const planet = planets.find((p) => p.id === selectedId)
+  const base = bases.find((b) => b.planetId === selectedId)
 
   return (
-    <div className="base-overlay">
-      <div className="base-card base-card-wide">
-        <div className="base-header">
-          <div>
-            <h2>Military Bases</h2>
-            <span className="base-location">
-              {bases.length} base{bases.length !== 1 ? 's' : ''} established · Score: {score}
-            </span>
-          </div>
-          <button className="base-close" onClick={close}>✕</button>
-        </div>
-
-        {/* ── Planet grid — shows all planets, with base status ── */}
-        <div className="base-section">
-          <h3>Select a Planet</h3>
-          <div className="base-planet-grid">
-            {planets.filter((p) => !p.destroyed).map((p) => {
-              const color = p.kind === 'ice' ? '#7dd3fc'
-                : p.kind === 'gas' ? '#fbbf24'
-                : p.kind === 'lava' ? '#f87171'
-                : '#a78bfa'
-              const isSelected = selectedPlanet === p.id
-              const base = bases.find((b) => b.planetId === p.id)
-              return (
-                <button
-                  key={p.id}
-                  className={`base-planet-card${isSelected ? ' selected' : ''}`}
-                  onClick={() => setSelectedPlanet(p.id)}
-                  style={{ borderColor: isSelected ? color : undefined }}
-                >
-                  <div className="base-planet-icon" style={{ background: color }} />
-                  <div className="base-planet-info">
-                    <span className="base-planet-name">{planetName(p.seed, p.kind)}</span>
-                    <span className="base-planet-type">
-                      {p.kind} · r={p.radius}
-                    </span>
-                    {base && (
-                      <span className="base-planet-status">
-                        ⬡ {base.name} · Lv {base.level} · {base.structures.length} structures
-                      </span>
-                    )}
-                    {!base && <span className="base-planet-status unclaimed">No base</span>}
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* ── Selected planet detail ── */}
-        {selectedPlanetData && (
-          <div className="base-detail">
-            {/* No base on this planet — claim it */}
-            {!selectedBase && (
-              <div className="base-claim-section">
-                <h3>Establish Base on {planetName(selectedPlanetData.seed, selectedPlanetData.kind)}</h3>
-                <input
-                  type="text"
-                  className="base-name-input"
-                  placeholder="Base name (e.g. Fortress Delta)"
-                  value={baseName}
-                  onChange={(e) => setBaseName(e.target.value)}
-                  maxLength={24}
-                />
-                <div className="base-claim-info">
-                  <span>Planet type: <strong style={{ textTransform: 'capitalize' }}>{selectedPlanetData.kind}</strong></span>
-                  <span>Cost: <strong>500 score</strong> (Command Center)</span>
-                  <span>Your score: <strong>{score}</strong></span>
-                </div>
-                <button
-                  className="base-claim-btn"
-                  onClick={handleClaim}
-                  disabled={score < 500}
-                >
-                  {score < 500 ? 'Need 500 score' : 'Build Command Center'}
-                </button>
-              </div>
-            )}
-
-            {/* Base exists — show management */}
-            {selectedBase && (
-              <BaseDetail
-                base={selectedBase}
-                score={score}
-                isOnPlanet={isOnSelectedPlanet}
-                planetKind={selectedPlanetData.kind}
-                onBuild={(type, x, z) => buildBaseStructure(selectedBase.planetId, type, x, z)}
-                onUpgrade={(structId) => upgradeBaseStructure(selectedBase.planetId, structId)}
-                onRemove={(structId) => removeBaseStructure(selectedBase.planetId, structId)}
-              />
-            )}
-          </div>
-        )}
-
-        <div className="base-footer-hint">
-          Press <kbd>B</kbd> to close · Build bases on any planet · Land on a planet (L) to build structures
-        </div>
+    <div className="bases" role="dialog" aria-label="Bases">
+      <header className="bases-header">
+        <h2>Bases</h2>
+        <p><b>{score}</b> points to spend</p>
+        <button type="button" className="btn-quiet" onClick={() => setBaseMenuOpen(false)}>
+          <CloseIcon /> Close <kbd>B</kbd>
+        </button>
+      </header>
+      <ul className="bases-planets" aria-label="Planets">
+        {planets.map((p) => {
+          const owned = bases.find((b) => b.planetId === p.id)
+          return (
+            <li key={p.id}>
+              <button type="button" autoFocus={p.id === selectedId} aria-pressed={p.id === selectedId} onClick={() => setSelectedId(p.id)}>
+                <span className="mark" style={{ background: PLANET_COLORS[p.kind] }} />
+                <span>{planetName(p.seed, p.kind)}</span>
+                <span className="bases-owned">{p.id === landedOn ? 'You are here' : owned ? owned.name : ''}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="bases-detail">
+        {planet && (base
+          ? <BaseDetail key={planet.id} base={base} planet={planet} score={score} landed={planet.id === landedOn} />
+          : <ClaimPlanet key={planet.id} planet={planet} score={score} />)}
       </div>
     </div>
   )
 }
 
-/** Detail view for a single base — stats, structures, build options. */
-function BaseDetail({
-  base,
-  score,
-  isOnPlanet,
-  planetKind,
-  onBuild,
-  onUpgrade,
-  onRemove,
-}: {
-  base: PlanetBase
-  score: number
-  isOnPlanet: boolean
-  planetKind: string
-  onBuild: (type: import('../game/base').StructureType, x: number, z: number) => void
-  onUpgrade: (structureId: string) => void
-  onRemove: (structureId: string) => void
-}) {
+function ClaimPlanet({ planet, score }: { planet: Planet; score: number }) {
+  const claimBase = useGameStore((state) => state.claimBase)
+  const [name, setName] = useState('')
+  const cost = STRUCTURE_DEFS.command.cost
+  const planetLabel = planetName(planet.seed, planet.kind)
+
+  return (
+    <form
+      className="claim"
+      onSubmit={(event) => {
+        event.preventDefault()
+        claimBase(planet.id, name.trim() || `${planetLabel} base`)
+      }}
+    >
+      <h3>{planetLabel}</h3>
+      <p>Nobody has claimed this {planet.kind} planet. A claim comes with a command center, and the other structures build on it.</p>
+      <label htmlFor="base-name">Base name</label>
+      <input id="base-name" type="text" className="text-input" maxLength={24} placeholder={`${planetLabel} base`} value={name} onChange={(event) => setName(event.target.value)} />
+      <button type="submit" className="btn-solid" disabled={score < cost}>Claim for {cost} points</button>
+      {score < cost && <p className="shortfall">You need {cost - score} more points. Orbs, kills and mined ore all count.</p>}
+    </form>
+  )
+}
+
+function BaseDetail({ base, planet, score, landed }: { base: PlanetBase; planet: Planet; score: number; landed: boolean }) {
+  const build = useGameStore((state) => state.buildBaseStructure)
   const summary = getBaseSummary(base)
 
   return (
     <>
-      <div className="base-detail-header">
-        <div>
-          <h3>{base.name}</h3>
-          <span className="base-location">
-            {planetKind} world · Level {base.level} · {base.structures.length} structures
-          </span>
-        </div>
-      </div>
+      <h3>{base.name}</h3>
+      <dl className="facts">
+        <div><dt>Level</dt><dd>{base.level}</dd></div>
+        <div><dt>Defense</dt><dd>{summary.defenseRating}</dd></div>
+        <div><dt>Power</dt><dd>{summary.powerRating}</dd></div>
+        <div><dt>Economy</dt><dd>{summary.economyRating}</dd></div>
+      </dl>
 
-      {/* Stats */}
-      <div className="base-stats">
-        <div className="base-stat">
-          <span className="base-stat-label">Defense</span>
-          <span className="base-stat-value">{summary.defenseRating}</span>
-        </div>
-        <div className="base-stat">
-          <span className="base-stat-label">Power</span>
-          <span className="base-stat-value">{summary.powerRating}</span>
-        </div>
-        <div className="base-stat">
-          <span className="base-stat-label">Economy</span>
-          <span className="base-stat-value">{summary.economyRating}</span>
-        </div>
-        <div className="base-stat">
-          <span className="base-stat-label">Total HP</span>
-          <span className="base-stat-value">{base.totalHp}</span>
-        </div>
-        <div className="base-stat">
-          <span className="base-stat-label">Score</span>
-          <span className="base-stat-value">{score}</span>
-        </div>
-      </div>
+      <h4>Standing</h4>
+      <ul className="structures">
+        {base.structures.map((structure) => (
+          <StandingStructure key={structure.id} planetId={base.planetId} structure={structure} score={score} />
+        ))}
+      </ul>
 
-      {/* Current structures */}
-      <div className="base-section">
-        <h3>Structures ({base.structures.length})</h3>
-        <div className="base-structures-list">
-          {base.structures.map((s) => {
-            const def = STRUCTURE_DEFS[s.type]
-            return (
-              <div key={s.id} className="base-structure-row">
-                <div className="base-structure-icon" style={{ color: def.color }}>{def.icon}</div>
-                <div className="base-structure-info">
-                  <span className="base-structure-name">{def.name}</span>
-                  <span className="base-structure-level">Lv {s.level} · {s.hp}/{s.maxHp} HP</span>
-                </div>
-                <div className="base-structure-actions">
-                  {s.level < def.maxLevel && (
-                    <button
-                      className="base-action-btn upgrade"
-                      onClick={() => onUpgrade(s.id)}
-                      disabled={score < def.cost * (s.level + 1)}
-                    >
-                      Upgrade ({def.cost * (s.level + 1)})
-                    </button>
-                  )}
-                  {s.type !== 'command' && (
-                    <button
-                      className="base-action-btn remove"
-                      onClick={() => onRemove(s.id)}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
+      <h4>Build</h4>
+      {!landed && <p className="shortfall">Land on {planetName(planet.seed, planet.kind)} to build here.</p>}
+      <ul className="structures">
+        {STRUCTURE_ORDER.filter((type) => type !== 'command').map((type) => {
+          const def = STRUCTURE_DEFS[type]
+          const cost = getStructureCost(base, type)
+          const full = !canBuild(base, type)
+          return (
+            <li key={type}>
+              <span style={{ color: def.color }}><StructureIcon type={type} /></span>
+              <div><b>{def.name}</b><p>{def.description}</p></div>
+              <div className="structure-actions">
+                <button type="button" className="btn-quiet" disabled={!landed || full || score < cost} onClick={() => build(base.planetId, type, scatter(), scatter())}>
+                  {full ? 'All built' : `Build for ${cost}`}
+                </button>
               </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Build new structures */}
-      <div className="base-section">
-        <h3>Build New Structure</h3>
-        {!isOnPlanet && (
-          <p className="base-warning">
-            ⚠ Land on this planet (press L near it in space) to build structures on the surface.
-          </p>
-        )}
-        <div className="base-build-grid">
-          {STRUCTURE_ORDER.map((type) => {
-            const def = STRUCTURE_DEFS[type]
-            const cost = getStructureCost(base, type)
-            const canBuildIt = canBuild(base, type)
-            const affordable = score >= cost
-            const disabled = !canBuildIt || !affordable || !isOnPlanet
-            const count = base.structures.filter((s) => s.type === type).length
-            return (
-              <button
-                key={type}
-                className="base-build-card"
-                disabled={disabled}
-                onClick={() => onBuild(type, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60)}
-              >
-                <div className="base-build-icon" style={{ color: def.color }}>{def.icon}</div>
-                <div className="base-build-info">
-                  <span className="base-build-name">{def.name}</span>
-                  <span className="base-build-desc">{def.description}</span>
-                  <span className="base-build-cost">
-                    {count > 0 ? `Lv ${count + 1} · ` : ''}{cost} score
-                  </span>
-                </div>
-                {!canBuildIt && <span className="base-build-locked">Max level</span>}
-                {canBuildIt && !affordable && <span className="base-build-locked">Need {cost - score} more</span>}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+            </li>
+          )
+        })}
+      </ul>
     </>
+  )
+}
+
+function StandingStructure({ planetId, structure, score }: { planetId: number; structure: Structure; score: number }) {
+  const upgrade = useGameStore((state) => state.upgradeBaseStructure)
+  const remove = useGameStore((state) => state.removeBaseStructure)
+  const [confirming, setConfirming] = useState(false)
+  const def = STRUCTURE_DEFS[structure.type]
+  const cost = def.cost * (structure.level + 1)
+
+  return (
+    <li>
+      <span style={{ color: def.color }}><StructureIcon type={structure.type} /></span>
+      <div><b>{def.name}</b><p>Level {structure.level}, {structure.hp} of {structure.maxHp} health</p></div>
+      <div className="structure-actions">
+        {structure.level < def.maxLevel && (
+          <button type="button" className="btn-quiet" disabled={score < cost} onClick={() => upgrade(planetId, structure.id)}>
+            Upgrade for {cost}
+          </button>
+        )}
+        {structure.type !== 'command' && (
+          <button
+            type="button"
+            className="btn-quiet btn-danger"
+            onBlur={() => setConfirming(false)}
+            onClick={() => (confirming ? remove(planetId, structure.id) : setConfirming(true))}
+          >
+            {confirming ? 'Remove, no refund' : 'Remove'}
+          </button>
+        )}
+      </div>
+    </li>
   )
 }

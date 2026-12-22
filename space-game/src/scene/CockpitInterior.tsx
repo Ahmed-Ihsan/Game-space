@@ -2,11 +2,9 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { type Group } from 'three'
 import { ship } from '../game/shipState'
-import { loadSelectedSkin, getSkin } from '../game/progression'
+import { getSkin } from '../game/progression'
+import { useGameStore } from '../game/store'
 
-const skin = getSkin(loadSelectedSkin())
-const ACCENT = skin.accentColor
-const ENGINE = skin.engineColor
 
 /**
  * 3D cockpit interior rendered around the first-person camera.
@@ -17,6 +15,7 @@ const ENGINE = skin.engineColor
  * Only mounted when viewMode === 'cockpit' (conditional in Scene.tsx).
  */
 export function CockpitInterior() {
+  const skin = getSkin(useGameStore((state) => state.skinId))
   const group = useRef<Group>(null!)
 
   useFrame(() => {
@@ -36,13 +35,13 @@ export function CockpitInterior() {
       {/* Dashboard edge accent strip (glowing). */}
       <mesh position={[0, -0.39, -0.78]} rotation={[-0.35, 0, 0]}>
         <boxGeometry args={[1.3, 0.02, 0.02]} />
-        <meshBasicMaterial color={ENGINE} toneMapped={false} />
+        <meshBasicMaterial color={skin.engineColor} toneMapped={false} />
       </mesh>
 
       {/* HUD screen — a small emissive plane on the dashboard. */}
       <mesh position={[0, -0.38, -0.72]} rotation={[-0.35, 0, 0]}>
         <planeGeometry args={[0.9, 0.08]} />
-        <meshBasicMaterial color={ACCENT} transparent opacity={0.35} toneMapped={false} />
+        <meshBasicMaterial color={skin.accentColor} transparent opacity={0.35} toneMapped={false} />
       </mesh>
 
       {/* Canopy frame — top bar. */}
@@ -76,7 +75,7 @@ export function CockpitInterior() {
       </mesh>
 
       {/* Subtle interior light. */}
-      <pointLight position={[0, 0.1, -0.3]} color={ENGINE} intensity={0.5} distance={3} decay={2} />
+      <pointLight position={[0, 0.1, -0.3]} color={skin.engineColor} intensity={0.5} distance={3} decay={2} />
     </group>
   )
 }

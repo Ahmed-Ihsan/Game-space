@@ -1,0 +1,18 @@
+.map-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(24px, 5vw, 80px); padding: var(--edge); background: rgb(7 5 26 / 0.95); }
+.map-canvas { width: min(88vh, 66vw); height: min(88vh, 66vw); }
+.map-key h2 { margin-bottom: 16px; font-size: 42px; font-stretch: 115%; letter-spacing: -0.02em; }
+.map-key li { display: flex; align-items: center; gap: 12px; padding: 4px 0; color: var(--haze); }
+.map-close { position: absolute; top: var(--edge); right: var(--edge); }
+.mark-ship, .mark-enemy { border-radius: 0; }
+.mark-ship { background: var(--star); clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); }
+.mark-enemy { background: var(--flare); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.mark-orb { width: 6px; height: 6px; margin: 3px; background: var(--orb); }
+.mark-shielded { border: 2px solid var(--star); }
+.mark-boss { border: 2px solid var(--flare); }
+
+@media (orientation: portrait) {
+  .map-screen { flex-direction: column; }
+  .map-canvas { width: 92vw; height: 92vw; }
+  .map-key h2 { display: none; }
+  .map-key ul { display: grid; grid-template-columns: repeat(3, auto); gap: 0 18px; font-size: 14px; }
+}

@@ -4,6 +4,7 @@ import { isLandingPress } from '../game/landing'
 import { normalizePointer } from '../game/pointer'
 import { loadSettings, liveSettings } from '../game/settings'
 import { useGameStore } from '../game/store'
+import { isTextEntry } from './isTextEntry'
 
 const THRUST_KEYS = new Set(['KeyW', 'Space', 'ArrowUp'])
 const BRAKE_KEYS = new Set(['KeyS', 'ArrowDown'])
@@ -43,6 +44,8 @@ const baseListeners = new Set<(open: boolean) => void>()
 
 export function isBaseMenuOpen() { return baseMenuOpen }
 export function setBaseMenuOpen(open: boolean) {
+  // The base screen needs the cursor that first-person view hides.
+  if (open && document.pointerLockElement) document.exitPointerLock()
   baseMenuOpen = open
   for (const fn of baseListeners) fn(open)
 }
@@ -92,16 +95,29 @@ export function useInput(): FlightInput {
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      // Space would otherwise scroll the page while thrusting.
-      if (event.code === 'Space') event.preventDefault()
-      // Tab would otherwise move focus away from the canvas.
-      if (event.code === 'Tab') event.preventDefault()
+      const { gamePhase, paused, online, surfaceMode, shipInteriorMode } = useGameStore.getState()
+      const playing = gamePhase === 'playing' || online
+      const flying = playing && !surfaceMode.active && !shipInteriorMode.active
+
+      if (event.code === 'Escape') {
+        if (mapOpen) setMapOpen(false)
+        else if (baseMenuOpen) setBaseMenuOpen(false)
+        else if (playing && !shipInteriorMode.active) useGameStore.getState().setPaused(!paused)
+        return
+      }
+      // Menus keep the browser's own keys (Tab, Space, Enter), and typing a
+      // name must not fire the letters as shortcuts.
+      if (!playing || paused || isTextEntry(event.target)) return
+
+      // Space would otherwise scroll the page while thrusting, and Tab would
+      // move focus away from the canvas. The base screen is a form, so both
+      // keep working there.
+      if (!baseMenuOpen && (event.code === 'Space' || event.code === 'Tab')) event.preventDefault()
       held.add(event.code)
       // Fire is a one-shot: set true on keydown, the game loop clears it after consuming.
       if (anyHeld(FIRE_KEYS)) input.fire = true
       if (anyHeld(BOOST_KEYS)) input.boost = true
       if (LAND_KEYS.has(event.code)) {
-        const { surfaceMode, shipInteriorMode } = useGameStore.getState()
         input.land = isLandingPress({
           repeat: event.repeat,
           onSurface: surfaceMode.active,
@@ -110,13 +126,13 @@ export function useInput(): FlightInput {
       }
       if (anyHeld(VIEW_KEYS)) input.toggleView = true
       // Map toggle: M or Tab. One-shot on keydown.
-      if (MAP_KEYS.has(event.code)) setMapOpen(!mapOpen)
+      if (MAP_KEYS.has(event.code) && flying && !baseMenuOpen) setMapOpen(!mapOpen)
       // Base menu toggle: B. One-shot on keydown.
-      if (BASE_KEYS.has(event.code)) setBaseMenuOpen(!baseMenuOpen)
+      if (BASE_KEYS.has(event.code) && !shipInteriorMode.active) setBaseMenuOpen(!baseMenuOpen)
       // Ship interior toggle: H. One-shot on keydown. Only works when playing
       // and not in surface mode (the InteriorController also handles H to exit).
-      if (INTERIOR_KEYS.has(event.code)) {
-        const { gamePhase, surfaceMode, shipInteriorMode, enterShipInterior, exitShipInterior } = useGameStore.getState()
+      if (INTERIOR_KEYS.has(event.code) && !baseMenuOpen) {
+        const { enterShipInterior, exitShipInterior } = useGameStore.getState()
         if (shipInteriorMode.active) {
           exitShipInterior()
         } else if (gamePhase === 'playing' && !surfaceMode.active) {
@@ -139,6 +155,8 @@ export function useInput(): FlightInput {
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return
+      // Only clicks on space fire; clicks on buttons and menus do not.
+      if (!(event.target instanceof Element && event.target.closest('.game-canvas'))) return
       input.fire = true
     }
 

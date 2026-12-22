@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import { createOrbs, randomOrbPosition, type Orb } from './pickups'
 import { createPlanets, type Planet } from './planets'
 import { createRng } from './rng'
-import { ship } from './shipState'
+import { loadSelectedSkin, recordRun, saveSelectedSkin } from './progression'
+import { resetShip, ship } from './shipState'
 import { ENERGY_MAX } from './constants'
 import type { Projectile } from './weapons'
 import type { Enemy, EnemyKind } from './enemies'
@@ -16,7 +17,7 @@ import { createAsteroids } from './asteroids'
 import { createBlackHoles, BLACKHOLE_COUNT } from './blackholes'
 import { type PlanetBase, createBase, buildStructure, upgradeStructure, removeStructure, type StructureType, getStructureCost, canBuild, STRUCTURE_DEFS } from './base'
 import { type CrewMember, INITIAL_CREW } from './shipInterior'
-import { guideEqual, playerGuideEqual, planetGuideEqual, getGameStartState, enemyKillEntry, KILL_FEED_LIMIT, ROUND_TIME, type RoundStats } from './storeHelpers'
+import { guideEqual, playerGuideEqual, planetGuideEqual, getGameStartState, IN_SPACE, enemyKillEntry, KILL_FEED_LIMIT, ROUND_TIME, type RoundStats } from './storeHelpers'
 
 const rng = createRng(Date.now() >>> 0)
 const planets = createPlanets(rng)
@@ -34,6 +35,16 @@ export interface Guide {
   offset: number
   /** False when the orb is behind the ship, i.e. turn around. */
   ahead: boolean
+}
+
+/** The nearest planet; `distance` is to its surface. */
+export interface PlanetGuide extends Guide {
+  kind: string
+  isBoss: boolean
+  hasShield: boolean
+  name: string
+  /** Close enough that L lands. */
+  canLand: boolean
 }
 
 interface GameState {
@@ -90,8 +101,21 @@ interface GameState {
   startGame: () => void
   /** Restart after game over: same as startGame. */
   restartGame: () => void
+  /** The pause menu is open. Solo play stops; online play carries on. */
+  paused: boolean
+  setPaused: (paused: boolean) => void
+  /** Flying on a multiplayer server. */
+  online: boolean
+  setOnline: (online: boolean) => void
+  /** Leave the current game for the main menu. */
+  quitToMenu: () => void
+  /** Selected ship paint. */
+  skinId: string
+  setSkin: (id: string) => void
   /** End the game (called when lives reach 0). */
   endGame: () => void
+  /** The best saved score from before the run that just ended. */
+  previousBest: number
   /** Tick the countdown timer. Returns true when countdown finishes. */
   tickCountdown: (dt: number) => boolean
   /** Current objective text shown in the HUD. */
@@ -159,8 +183,8 @@ interface GameState {
   playerGuide: Guide & { name: string; color: string }
   setPlayerGuide: (guide: Guide & { name: string; color: string }) => void
   /** Guidance to the nearest planet for the HUD arrow. */
-  planetGuide: Guide & { kind: string; isBoss: boolean; hasShield: boolean; distance: number; name: string }
-  setPlanetGuide: (guide: Guide & { kind: string; isBoss: boolean; hasShield: boolean; distance: number; name: string }) => void
+  planetGuide: PlanetGuide
+  setPlanetGuide: (guide: PlanetGuide) => void
   setProjectiles: (projectiles: Projectile[]) => void
   setEnemies: (enemies: Enemy[]) => void
   setRemotePlayers: (players: RemotePlayer[]) => void
@@ -196,7 +220,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   lives: PLAYER_LIVES,
   guide: { distance: 0, angle: 0, offset: 0, ahead: true },
   playerGuide: { distance: 0, angle: 0, offset: 0, ahead: true, name: '', color: '#ef4444' },
-  planetGuide: { distance: 0, angle: 0, offset: 0, ahead: true, kind: '', isBoss: false, hasShield: false, name: '' },
+  planetGuide: { distance: 0, angle: 0, offset: 0, ahead: true, kind: '', isBoss: false, hasShield: false, name: '', canLand: false },
   killFeed: [],
   roundTime: ROUND_TIME,
   damageDirection: null,
@@ -210,7 +234,41 @@ export const useGameStore = create<GameState>((set, get) => ({
   countdownTime: 0,
   startGame: () => set(getGameStartState()),
   restartGame: () => set(getGameStartState()),
-  endGame: () => set({ gamePhase: 'gameover' }),
+  paused: false,
+  setPaused: (paused) => set({ paused }),
+  online: false,
+  setOnline: (online) => set({ online }),
+  quitToMenu: () => {
+    resetShip()
+    set({
+      gamePhase: 'menu',
+      paused: false,
+      online: false,
+      hp: PLAYER_MAX_HP,
+      lives: PLAYER_LIVES,
+      energy: ENERGY_MAX,
+      speed: 0,
+      score: 0,
+      combo: 0,
+      killFeed: [],
+      objective: null,
+      ...IN_SPACE,
+      remotePlayers: [],
+      enemies: [],
+      projectiles: [],
+    })
+  },
+  skinId: loadSelectedSkin(),
+  setSkin: (id) => {
+    saveSelectedSkin(id)
+    set({ skinId: id })
+  },
+  previousBest: 0,
+  endGame: () => {
+    const { gamePhase, score, roundStats } = get()
+    if (gamePhase === 'gameover') return
+    set({ gamePhase: 'gameover', previousBest: recordRun(score, roundStats) })
+  },
   tickCountdown: (dt) => {
     const next = Math.max(0, get().countdownTime - dt)
     if (next <= 0) {
@@ -330,7 +388,13 @@ export const useGameStore = create<GameState>((set, get) => ({
   claimBase: (planetId, name) => {
     // Don't claim if a base already exists on this planet.
     if (get().bases.some((b) => b.planetId === planetId)) return
-    set((state) => ({ bases: [...state.bases, createBase(planetId, name)] }))
+    // A claim comes with a command center, so it costs what one costs.
+    const { cost } = STRUCTURE_DEFS.command
+    if (get().score < cost) return
+    set((state) => ({
+      bases: [...state.bases, createBase(planetId, name)],
+      score: state.score - cost,
+    }))
   },
   buildBaseStructure: (planetId, type, x, z) => {
     const base = get().bases.find((b) => b.planetId === planetId)

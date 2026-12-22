@@ -9,6 +9,7 @@ import { Dust } from './Dust'
 import { Enemies } from './Enemies'
 import { EngineTrail } from './EngineTrail'
 import { Explosions } from './Explosions'
+import { MenuCamera } from './MenuCamera'
 import { Nebula } from './Nebula'
 import { Orbs } from './Orbs'
 import { Planets } from './Planets'
@@ -28,11 +29,13 @@ import { Sun } from './Sun'
 import { WarpJump } from './WarpJump'
 import { useGameStore } from '../game/store'
 
-const VOID_COLOR = '#04050c'
+const VOID_COLOR = '#07051a'
 
 export function Scene() {
   const viewMode = useGameStore((state) => state.viewMode)
-  const isCockpit = viewMode === 'cockpit'
+  const inMenu = useGameStore((state) => state.gamePhase === 'menu' && !state.online)
+  // The main menu always shows the ship from outside.
+  const isCockpit = viewMode === 'cockpit' && !inMenu
 
   return (
     <>
@@ -74,7 +77,7 @@ export function Scene() {
       {/* In cockpit mode, hide the exterior ship and show the interior.
           In chase mode, show the exterior ship and follow from behind. */}
       {isCockpit ? <CockpitInterior /> : <Ship />}
-      {isCockpit ? <CockpitCamera /> : <ChaseCamera />}
+      {inMenu ? <MenuCamera /> : isCockpit ? <CockpitCamera /> : <ChaseCamera />}
       <SpectatorCamera />
     </>
   )

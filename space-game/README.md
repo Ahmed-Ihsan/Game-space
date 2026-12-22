@@ -80,6 +80,9 @@ npm run dev     # vite dev server on http://localhost:5173
 | `V` | Toggle cockpit/chase camera |
 | `L` | Land on nearby planet |
 | `H` | Enter ship interior |
+| `M` / `Tab` | Map |
+| `B` | Bases (also on a planet, where you can build) |
+| `Esc` | Pause |
 
 ### Surface Mode
 
@@ -150,7 +153,7 @@ space-game/
 ## Verifying
 
 ```bash
-npm test        # 374 unit tests over the simulation core
+npm test        # 389 unit tests over the simulation core
 npm run lint    # eslint
 npm run build   # tsc -b && vite build
 ```

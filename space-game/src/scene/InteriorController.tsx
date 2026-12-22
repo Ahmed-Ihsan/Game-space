@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { PointerLockControls } from '@react-three/drei'
 import { Vector3 } from 'three'
 import { useGameStore } from '../game/store'
+import { isTextEntry } from '../hooks/isTextEntry'
 import { walkDirection } from '../game/walk'
 import { ROOMS, CORRIDOR, INTERIOR_SPAWN, INTERACT_RANGE, type CrewMember } from '../game/shipInterior'
 
@@ -40,6 +41,7 @@ export function InteriorController({ crew }: { crew: CrewMember[] }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isTextEntry(e.target)) return
       keys.current[e.code] = true
       if (e.code === 'KeyH' || e.code === 'Escape') {
         e.preventDefault()
@@ -51,6 +53,8 @@ export function InteriorController({ crew }: { crew: CrewMember[] }) {
             setInteractNPC(null)
           } else {
             setInteractNPC(nearbyNPC.current)
+            // Free the cursor, or the panel's buttons cannot be clicked.
+            document.exitPointerLock()
           }
         }
       }

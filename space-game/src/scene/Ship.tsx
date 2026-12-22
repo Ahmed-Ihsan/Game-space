@@ -15,18 +15,16 @@ import {
 } from 'three'
 import { TOP_SPEED } from '../game/constants'
 import { ship } from '../game/shipState'
-import { loadSelectedSkin, getSkin } from '../game/progression'
+import { getSkin } from '../game/progression'
+import { useGameStore } from '../game/store'
 import { dotTexture } from './dotTexture'
 
-const skin = getSkin(loadSelectedSkin())
-const HULL_COLOR = skin.hullColor
-const ACCENT_COLOR = skin.accentColor
-const ENGINE_COLOR = skin.engineColor
 const DARK_COLOR = '#1e2433'
 const METAL_COLOR = '#3a4252'
 const GLASS_COLOR = '#0a1525'
 
 export function Ship() {
+  const skin = getSkin(useGameStore((state) => state.skinId))
   const group = useRef<Group>(null!)
   const plume = useRef<Mesh>(null!)
   const plumeR = useRef<Mesh>(null!)
@@ -158,7 +156,7 @@ export function Ship() {
     <group ref={group}>
       {/* ═══ FUSELAGE ═══ */}
       <mesh geometry={fuselageGeometry} castShadow={false}>
-        <meshStandardMaterial color={HULL_COLOR} metalness={0.88} roughness={0.18} />
+        <meshStandardMaterial color={skin.hullColor} metalness={0.88} roughness={0.18} />
       </mesh>
 
       {/* Upper spine panel. */}
@@ -170,7 +168,7 @@ export function Ship() {
       {/* Spine emissive strip. */}
       <mesh position={[0, 0.4, 0.1]}>
         <boxGeometry args={[0.025, 0.012, 2.2]} />
-        <meshBasicMaterial color={ACCENT_COLOR} toneMapped={false} />
+        <meshBasicMaterial color={skin.accentColor} toneMapped={false} />
       </mesh>
 
       {/* Panel lines. */}
@@ -188,7 +186,7 @@ export function Ship() {
         <sphereGeometry args={[1, 24, 16]} />
         <meshStandardMaterial
           color={GLASS_COLOR}
-          emissive={ENGINE_COLOR}
+          emissive={skin.engineColor}
           emissiveIntensity={0.2}
           metalness={0.3}
           roughness={0.05}
@@ -214,7 +212,7 @@ export function Ship() {
         <group key={side} position={[side * 0.4, -0.02, 0.15]} scale={[side, 1, 1]}>
           {/* Main wing. */}
           <mesh geometry={wingGeometry} rotation={[0, 0, DIHEDRAL]}>
-            <meshStandardMaterial color={HULL_COLOR} metalness={0.85} roughness={0.2} />
+            <meshStandardMaterial color={skin.hullColor} metalness={0.85} roughness={0.2} />
           </mesh>
 
           {/* Wing root fairing. */}
@@ -226,13 +224,13 @@ export function Ship() {
           {/* Wing accent stripe — aligned with wing dihedral. */}
           <mesh position={[1.15, 0.05 + DIHEDRAL * 1.15, 0.1]} rotation={[0, 0, DIHEDRAL]}>
             <boxGeometry args={[0.45, 0.02, 0.025]} />
-            <meshBasicMaterial color={ACCENT_COLOR} toneMapped={false} />
+            <meshBasicMaterial color={skin.accentColor} toneMapped={false} />
           </mesh>
 
           {/* Wingtip pod — aligned with wing. */}
           <mesh position={[1.38, 0.1 + DIHEDRAL * 1.38, 0.05]} rotation={[0.25, 0, DIHEDRAL]}>
             <boxGeometry args={[0.16, 0.28, 0.45]} />
-            <meshStandardMaterial color={ACCENT_COLOR} metalness={0.75} roughness={0.25} />
+            <meshStandardMaterial color={skin.accentColor} metalness={0.75} roughness={0.25} />
           </mesh>
 
           {/* Nav light. */}
@@ -256,7 +254,7 @@ export function Ship() {
           {/* Missile nose cone. */}
           <mesh position={[0.75, -0.22, -0.22]} rotation={[Math.PI / 2, 0, DIHEDRAL]}>
             <coneGeometry args={[0.035, 0.12, 10]} />
-            <meshStandardMaterial color={ACCENT_COLOR} metalness={0.8} roughness={0.18} />
+            <meshStandardMaterial color={skin.accentColor} metalness={0.8} roughness={0.18} />
           </mesh>
 
           {/* Missile tail fins — 2 simple perpendicular fins. */}
@@ -274,13 +272,13 @@ export function Ship() {
       {/* ═══ TAIL ═══ */}
       {/* Vertical stabilizer — now properly standing up. */}
       <mesh geometry={tailFinGeometry} position={[0, 0.3, 0.85]}>
-        <meshStandardMaterial color={HULL_COLOR} metalness={0.85} roughness={0.2} />
+        <meshStandardMaterial color={skin.hullColor} metalness={0.85} roughness={0.2} />
       </mesh>
 
       {/* Tail accent stripe. */}
       <mesh position={[0, 0.62, 0.92]}>
         <boxGeometry args={[0.025, 0.1, 0.35]} />
-        <meshBasicMaterial color={ACCENT_COLOR} toneMapped={false} />
+        <meshBasicMaterial color={skin.accentColor} toneMapped={false} />
       </mesh>
 
       {/* Horizontal stabilizers. */}
@@ -292,7 +290,7 @@ export function Ship() {
           scale={[side, 1, 1]}
           rotation={[0, 0, side * 0.06]}
         >
-          <meshStandardMaterial color={HULL_COLOR} metalness={0.85} roughness={0.2} />
+          <meshStandardMaterial color={skin.hullColor} metalness={0.85} roughness={0.2} />
         </mesh>
       ))}
 
@@ -308,7 +306,7 @@ export function Ship() {
           {/* Intake ring. */}
           <mesh position={[side * 0.58, -0.06, 0.62]} rotation={[Math.PI / 2, 0, 0]}>
             <torusGeometry args={[0.19, 0.022, 10, 20]} />
-            <meshStandardMaterial color={ACCENT_COLOR} metalness={0.92} roughness={0.08} />
+            <meshStandardMaterial color={skin.accentColor} metalness={0.92} roughness={0.08} />
           </mesh>
 
           {/* Intake interior. */}
@@ -326,18 +324,18 @@ export function Ship() {
           {/* Engine glow disc. */}
           <mesh position={[side * 0.58, -0.06, 1.28]} rotation={[Math.PI / 2, 0, 0]}>
             <circleGeometry args={[0.15, 20]} />
-            <meshBasicMaterial color={ENGINE_COLOR} toneMapped={false} />
+            <meshBasicMaterial color={skin.engineColor} toneMapped={false} />
           </mesh>
 
           {/* Engine glow halo. */}
           <mesh position={[side * 0.58, -0.06, 1.29]} rotation={[Math.PI / 2, 0, 0]}>
             <circleGeometry args={[0.21, 20]} />
-            <meshBasicMaterial color={ENGINE_COLOR} transparent opacity={0.22} toneMapped={false} />
+            <meshBasicMaterial color={skin.engineColor} transparent opacity={0.22} toneMapped={false} />
           </mesh>
 
           {/* Side engine plume. */}
           <mesh ref={side === 1 ? plumeR : plumeL} position={[side * 0.58, -0.06, 1.33]} geometry={plumeGeometry}>
-            <meshBasicMaterial color={ENGINE_COLOR} transparent opacity={0.5} toneMapped={false} depthWrite={false} />
+            <meshBasicMaterial color={skin.engineColor} transparent opacity={0.5} toneMapped={false} depthWrite={false} />
           </mesh>
         </group>
       ))}
@@ -350,24 +348,24 @@ export function Ship() {
 
       <mesh position={[0, 0.08, 1.32]} rotation={[Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.2, 20]} />
-        <meshBasicMaterial color={ENGINE_COLOR} toneMapped={false} />
+        <meshBasicMaterial color={skin.engineColor} toneMapped={false} />
       </mesh>
 
       <mesh position={[0, 0.08, 1.33]} rotation={[Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.26, 20]} />
-        <meshBasicMaterial color={ENGINE_COLOR} transparent opacity={0.18} toneMapped={false} />
+        <meshBasicMaterial color={skin.engineColor} transparent opacity={0.18} toneMapped={false} />
       </mesh>
 
       {/* Central exhaust plume. */}
       <mesh ref={plume} position={[0, 0.08, 1.37]} geometry={plumeGeometry}>
-        <meshBasicMaterial color={ENGINE_COLOR} transparent opacity={0.62} toneMapped={false} depthWrite={false} />
+        <meshBasicMaterial color={skin.engineColor} transparent opacity={0.62} toneMapped={false} depthWrite={false} />
       </mesh>
 
       {/* Camera-facing flare. */}
       <sprite ref={flare} position={[0, 0.08, 1.42]}>
         <spriteMaterial
           map={dotTexture()}
-          color={ENGINE_COLOR}
+          color={skin.engineColor}
           transparent
           opacity={0.7}
           blending={AdditiveBlending}
@@ -386,7 +384,7 @@ export function Ship() {
       {/* Sensor emissive dot. */}
       <mesh position={[0, -0.18, -1.22]}>
         <sphereGeometry args={[0.025, 8, 8]} />
-        <meshBasicMaterial color={ACCENT_COLOR} toneMapped={false} />
+        <meshBasicMaterial color={skin.accentColor} toneMapped={false} />
       </mesh>
 
       {/* ═══ SURFACE DETAILS ═══ */}
@@ -406,7 +404,7 @@ export function Ship() {
       {[-1, 1].map((side) => (
         <mesh key={side} position={[side * 0.35, 0.15, 0.1]} rotation={[0, side * 0.1, 0]}>
           <boxGeometry args={[0.02, 0.015, 1.8]} />
-          <meshBasicMaterial color={ACCENT_COLOR} toneMapped={false} />
+          <meshBasicMaterial color={skin.accentColor} toneMapped={false} />
         </mesh>
       ))}
 
@@ -416,7 +414,7 @@ export function Ship() {
         <meshStandardMaterial color={DARK_COLOR} metalness={0.85} roughness={0.2} />
       </mesh>
 
-      <pointLight ref={engineLight} position={[0, 0.08, 1.6]} color={ENGINE_COLOR} distance={26} decay={2} />
+      <pointLight ref={engineLight} position={[0, 0.08, 1.6]} color={skin.engineColor} distance={26} decay={2} />
     </group>
   )
 }
